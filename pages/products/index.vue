@@ -1601,6 +1601,9 @@ onMounted(async () => {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .paginationBar {
   margin-top: 12px;
@@ -1944,60 +1947,19 @@ th:last-child {
 }
 
 @container products-table (max-width: 740px) {
-  .table, .table tbody, .table tbody > tr, .table tbody > tr > td {
-    display: block;
-    width: 100%;
+  .table {
+    min-width: 1000px;
   }
-  .table colgroup {
+
+  .productSkuCol,
+  .table thead th:first-child,
+  .productSkuCell {
     display: none;
   }
-  .table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .table .productRow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-block: 8px;
-    padding: 12px;
-    border: 1px solid var(--mb-border2);
-    border-radius: 12px;
-    background: var(--mb-surface);
-  }
-  .table .productRow > td {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .table .productRow.rowActive {
-    border-color: var(--mb-button-info-border);
-  }
-  .productNameCell {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-  .productSkuCell {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    color: var(--mb-muted);
-  }
-  .productRow td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 4px;
-    color: var(--mb-muted);
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .productRow .numericCell, .productRow .priceInput {
-    text-align: left;
-  }
-  .productActionCell {
-    grid-column: 1 / -1;
+
+  .btnGroup {
+    display: flex;
+    flex-wrap: nowrap;
   }
 }
 </style>
