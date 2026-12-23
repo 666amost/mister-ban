@@ -1402,6 +1402,9 @@ onMounted(async () => {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .paginationBar {
   margin-top: 12px;
@@ -1429,6 +1432,7 @@ onMounted(async () => {
 }
 .table {
   width: 100%;
+  min-width: 900px;
   border-collapse: collapse;
   font-size: 13px;
   table-layout: fixed;
@@ -1686,91 +1690,14 @@ th:last-child {
 }
 
 @container inventory-table (max-width: 760px) {
-  .table,
-  .table tbody {
-    display: block;
-    width: 100%;
-  }
-
-  .table colgroup {
+  .inventorySkuCol,
+  .table thead th:first-child,
+  .inventorySkuCell {
     display: none;
   }
 
-  .table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .inventoryProductRow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 16px;
-    margin-bottom: 10px;
-    padding: 14px;
-    border: 1px solid var(--mb-border2);
-    border-radius: 12px;
-    background: var(--mb-surface2);
-  }
-
-  .inventoryProductRow td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  .inventoryNameCell {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    font-size: 14px;
-  }
-
-  .inventorySkuCell {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-top: -7px;
-    color: var(--mb-muted);
-  }
-
-  .inventoryProductRow td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 5px;
-    color: var(--mb-muted);
-    font-size: 11px;
-    font-weight: 600;
-  }
-
-  .inventoryProductRow .numericCell,
-  .inventoryProductRow .priceInput,
-  .inventoryProductRow .maxStockInput {
-    text-align: left;
-  }
-
-  .defaultStockValue {
-    justify-content: flex-start;
-  }
-
-  .inventoryProductRow .inventoryActionCell {
-    display: flex;
-    justify-content: flex-end;
-    grid-column: 1 / -1;
-    padding-top: 10px;
-    border-top: 1px solid var(--mb-border2);
-  }
-
-  .table tbody > tr:not(.inventoryProductRow) {
-    display: block;
-    margin-bottom: 10px;
-  }
-
-  .table tbody > tr:not(.inventoryProductRow) > td {
-    display: block;
-    width: 100%;
-    border: 0;
-    padding: 0 !important;
+  .table {
+    min-width: 760px;
   }
 
   .adjustmentHistoryList {
