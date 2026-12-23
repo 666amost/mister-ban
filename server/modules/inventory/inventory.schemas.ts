@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-const optionalNonEmptyString: z.ZodType<
-  string | undefined,
-  z.ZodTypeDef,
-  unknown
-> = z.preprocess(
+const optionalNonEmptyString = z.preprocess(
   (value) =>
     typeof value === "string" && value.trim().length === 0 ? undefined : value,
   z.string().trim().min(1).optional(),
@@ -16,11 +12,12 @@ export const inventoryListQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).optional(),
   category_filter: z.enum(["BAN", "SPAREPART", "CAIRAN", "BAN_DALAM", "OLI"]).optional(),
   low_stock_only: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
+  temporary_stock_only: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
 });
 
 export const inventoryAdjustBodySchema = z
   .object({
-    product_id: z.string().uuid(),
+    product_id: z.guid(),
     qty_delta: z.coerce.number().int(),
     unit_cost: z.coerce.number().int().min(0).optional(),
     reset_avg_cost: z.coerce.boolean().optional(),
@@ -31,10 +28,11 @@ export const inventoryAdjustBodySchema = z
   });
 
 export const maxStockUpdateBodySchema = z.object({
+  mode: z.enum(["default", "temporary"]).default("default"),
   items: z.array(
     z.object({
-      product_id: z.string().uuid(),
-      max_stock: z.coerce.number().int().min(0).nullable(),
+      product_id: z.guid(),
+      max_stock: z.coerce.number().int().min(0).max(2147483647).nullable(),
     }),
   ).min(1).max(200),
 });

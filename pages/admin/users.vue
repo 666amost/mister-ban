@@ -402,8 +402,8 @@ th {
   outline: none;
 }
 .select:focus {
-  border-color: rgba(52, 199, 89, 0.9);
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18);
+  border-color: var(--mb-button-focus);
+  box-shadow: 0 0 0 3px var(--mb-focus-ring);
 }
 .empty {
   border-radius: 12px;

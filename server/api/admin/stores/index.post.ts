@@ -11,7 +11,7 @@ const bodySchema = z.object({
   code: z.string().max(20).nullable().optional(),
   address: z.string().max(255).nullable().optional(),
   city: z.string().max(100).nullable().optional(),
-  source_store_id: z.string().uuid().nullable().optional(),
+  source_store_id: z.guid().nullable().optional(),
   copy_inventory: z.boolean().default(false),
 });
 

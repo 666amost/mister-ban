@@ -12,7 +12,7 @@ const bodySchema = z.object({
   email: z.string().email().max(100),
   password: z.string().min(8).max(100),
   role: z.enum(["ADMIN", "STAFF"]),
-  store_id: z.string().uuid().nullable().optional(),
+  store_id: z.guid().nullable().optional(),
   is_active: z.boolean().default(true),
 });
 

@@ -1433,6 +1433,7 @@ const detailExpenseTotal = computed(() => {
         ref="inputTabButtonRef"
         class="tabBtn" 
         :class="{ active: activeTab === 'input' }" 
+        :aria-pressed="activeTab === 'input'"
         @click="openInputModeSheet($event)"
       >
         <svg class="tabIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1443,6 +1444,7 @@ const detailExpenseTotal = computed(() => {
       <button 
         class="tabBtn" 
         :class="{ active: activeTab === 'history' }" 
+        :aria-pressed="activeTab === 'history'"
         @click="activeTab = 'history'; closeInputModeSheet()"
       >
         <svg class="tabIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1681,6 +1683,7 @@ const detailExpenseTotal = computed(() => {
             :key="pt"
             class="paymentBtn"
             :class="{ active: paymentType === pt }"
+            :aria-pressed="paymentType === pt"
             @click="paymentType = pt"
           >
             {{ pt }}
@@ -2513,6 +2516,7 @@ const detailExpenseTotal = computed(() => {
                   type="button"
                   class="paymentBtn"
                   :class="{ active: editPaymentType === pt }"
+                  :aria-pressed="editPaymentType === pt"
                   @click="editPaymentType = pt"
                 >
                   {{ pt }}
@@ -2679,10 +2683,11 @@ const detailExpenseTotal = computed(() => {
   justify-content: center;
   gap: 8px;
   padding: 14px 16px;
-  border: 1px solid var(--mb-border2);
+  border: 1px solid var(--mb-button-secondary-border);
   border-radius: 14px;
-  background: var(--mb-surface);
-  color: var(--mb-muted);
+  background: var(--mb-button-secondary-fill);
+  color: var(--mb-text);
+  box-shadow: var(--mb-button-shadow);
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
@@ -2690,9 +2695,9 @@ const detailExpenseTotal = computed(() => {
 }
 
 .tabBtn.active {
-  border-color: var(--mb-accent);
-  background: rgba(52, 199, 89, 0.08);
-  color: var(--mb-text);
+  border-color: var(--mb-button-info-active);
+  background: var(--mb-button-info-active);
+  color: var(--mb-button-info-active-ink);
 }
 
 .tabIcon {
@@ -2744,8 +2749,8 @@ const detailExpenseTotal = computed(() => {
 }
 
 .searchInput:focus {
-  border-color: var(--mb-accent);
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.15);
+  border-color: var(--mb-button-focus);
+  box-shadow: 0 0 0 3px var(--mb-focus-ring);
 }
 
 .clearBtn {
@@ -2829,7 +2834,7 @@ const detailExpenseTotal = computed(() => {
 }
 
 .productCard:active {
-  background: rgba(52, 199, 89, 0.08);
+  background: var(--mb-button-info-fill);
 }
 
 .productCard:disabled {
@@ -2871,7 +2876,7 @@ const detailExpenseTotal = computed(() => {
 }
 
 .productStock.low {
-  color: #ff9500;
+  color: var(--mb-button-warning-ink);
 }
 
 .addIcon {
@@ -2925,8 +2930,8 @@ const detailExpenseTotal = computed(() => {
 .cartBadge {
   padding: 4px 10px;
   border-radius: 20px;
-  background: var(--mb-accent);
-  color: white;
+  background: var(--mb-button-primary-fill);
+  color: var(--mb-button-primary-ink);
   font-weight: 700;
   font-size: 12px;
 }
@@ -3091,8 +3096,8 @@ const detailExpenseTotal = computed(() => {
 }
 
 .formInput:focus {
-  border-color: var(--mb-accent);
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.15);
+  border-color: var(--mb-button-focus);
+  box-shadow: 0 0 0 3px var(--mb-focus-ring);
 }
 
 .paymentGrid {
@@ -3103,10 +3108,11 @@ const detailExpenseTotal = computed(() => {
 
 .paymentBtn {
   padding: 12px 8px;
-  border: 1px solid var(--mb-border);
+  border: 1px solid var(--mb-button-secondary-border);
   border-radius: 10px;
-  background: var(--mb-surface);
+  background: var(--mb-button-secondary-fill);
   color: var(--mb-text);
+  box-shadow: var(--mb-button-shadow);
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
@@ -3114,10 +3120,11 @@ const detailExpenseTotal = computed(() => {
 }
 
 .paymentBtn.active {
-  border-color: var(--mb-accent);
-  background: rgba(52, 199, 89, 0.1);
-  color: var(--mb-accent);
+  border-color: var(--mb-button-info-active);
+  background: var(--mb-button-info-active);
+  color: var(--mb-button-info-active-ink);
 }
+
 
 .paymentBtn:active {
   transform: scale(0.97);
@@ -3157,9 +3164,9 @@ const detailExpenseTotal = computed(() => {
   min-height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid rgba(52, 199, 89, 0.24);
-  background: rgba(52, 199, 89, 0.1);
-  color: var(--mb-accent);
+  border: 1px solid var(--mb-button-info-border);
+  background: var(--mb-button-info-fill);
+  color: var(--mb-button-info-ink);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.01em;
@@ -3198,9 +3205,9 @@ const detailExpenseTotal = computed(() => {
 }
 
 .modeCard.active {
-  border-color: rgba(52, 199, 89, 0.35);
-  background: linear-gradient(180deg, rgba(52, 199, 89, 0.18), rgba(52, 199, 89, 0.08));
-  box-shadow: inset 0 0 0 1px rgba(52, 199, 89, 0.18);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  box-shadow: var(--mb-button-shadow);
 }
 
 .modeCardIcon {
@@ -3211,14 +3218,14 @@ const detailExpenseTotal = computed(() => {
   height: 44px;
   border-radius: 14px;
   border: 1px solid var(--mb-border2);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--mb-surface2);
   color: var(--mb-muted);
 }
 
 .modeCard.active .modeCardIcon {
-  border-color: rgba(52, 199, 89, 0.3);
-  color: var(--mb-accent);
-  background: rgba(52, 199, 89, 0.12);
+  border-color: var(--mb-button-info-border);
+  color: var(--mb-button-info-ink);
+  background: var(--mb-button-info-fill);
 }
 
 .modeCardIcon svg {
@@ -3311,9 +3318,9 @@ const detailExpenseTotal = computed(() => {
   display: grid;
   gap: 10px;
   padding: 12px;
-  border: 1px solid rgba(52, 199, 89, 0.24);
+  border: 1px solid var(--mb-accent-soft-border);
   border-radius: 14px;
-  background: rgba(52, 199, 89, 0.08);
+  background: var(--mb-accent-soft-bg);
 }
 
 .stockReceiptPreviewHeader {
@@ -3323,7 +3330,7 @@ const detailExpenseTotal = computed(() => {
   gap: 8px;
   font-size: 12px;
   font-weight: 800;
-  color: var(--mb-accent);
+  color: var(--mb-positive-ink);
 }
 
 .stockReceiptPreviewList {
@@ -3345,8 +3352,8 @@ const detailExpenseTotal = computed(() => {
   min-height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  background: rgba(52, 199, 89, 0.14);
-  color: var(--mb-accent);
+  background: var(--mb-accent-soft-bg);
+  color: var(--mb-positive-ink);
   font-size: 12px;
   font-weight: 700;
 }
@@ -3585,8 +3592,8 @@ const detailExpenseTotal = computed(() => {
 }
 
 .dailySumItemStrong {
-  background: rgba(52, 199, 89, 0.1);
-  border-color: rgba(52, 199, 89, 0.35);
+  background: var(--mb-accent-soft-bg);
+  border-color: var(--mb-accent-soft-border);
 }
 
 .dailySumLabel {
@@ -3701,8 +3708,8 @@ const detailExpenseTotal = computed(() => {
   min-height: 24px;
   padding: 0 10px;
   border-radius: 999px;
-  background: rgba(52, 199, 89, 0.14);
-  color: var(--mb-accent);
+  background: var(--mb-accent-soft-bg);
+  color: var(--mb-positive-ink);
   font-size: 12px;
   font-weight: 800;
 }
@@ -3864,7 +3871,7 @@ const detailExpenseTotal = computed(() => {
 }
 
 .saleCard:focus-visible {
-  outline: 3px solid rgba(52, 199, 89, 0.25);
+  outline: 2px solid var(--mb-button-focus);
   outline-offset: 2px;
 }
 
@@ -4005,9 +4012,6 @@ const detailExpenseTotal = computed(() => {
   height: 14px;
 }
 
-.editLabel:hover {
-  color: var(--mb-text);
-}
 
 .deleteLabel {
   display: flex;
@@ -4029,9 +4033,6 @@ const detailExpenseTotal = computed(() => {
   height: 13px;
 }
 
-.deleteLabel:hover {
-  opacity: 1;
-}
 
 .deleteSheet {
   width: 100%;
@@ -4167,10 +4168,11 @@ const detailExpenseTotal = computed(() => {
   justify-content: center;
   gap: 8px;
   height: 48px;
-  border: none;
+  border: 1px solid var(--mb-button-danger-border);
   border-radius: 14px;
-  background: var(--mb-danger);
+  background: var(--mb-button-danger-fill);
   color: white;
+  box-shadow: var(--mb-button-shadow);
   font-weight: 800;
   font-size: 15px;
   cursor: pointer;
@@ -4331,13 +4333,14 @@ const detailExpenseTotal = computed(() => {
 }
 
 @keyframes shimmer-sweep {
-  0% { transform: translateX(-150%) skewX(-20deg); }
-  50%, 100% { transform: translateX(300%) skewX(-20deg); }
+  0% { transform: translateX(-100%); }
+  65%, 100% { transform: translateX(100%); }
 }
 
 .submitBtn {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4345,35 +4348,37 @@ const detailExpenseTotal = computed(() => {
   min-width: 140px;
   height: 52px;
   padding: 0 24px;
-  border: none;
+  border: 1px solid var(--mb-button-primary-border);
   border-radius: 14px;
-  background: linear-gradient(180deg, var(--mb-accent), var(--mb-accent2));
-  color: var(--mb-accent-ink);
+  background: var(--mb-button-primary-fill);
+  color: var(--mb-button-primary-ink);
+  box-shadow: var(--mb-button-shadow);
   font-weight: 800;
   font-size: 16px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.submitBtn:not(:disabled)::after {
+:is(.submitBtn, .printBtn):not(:disabled)::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 55%;
-  height: 100%;
+  inset: 0;
+  z-index: -1;
   background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.28),
-    transparent
+    110deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.08) 58%,
+    transparent 72%
   );
-  transform: translateX(-150%) skewX(-20deg);
+  transform: translateX(-100%);
   pointer-events: none;
-  animation: shimmer-sweep 2.2s ease-in-out infinite;
+  animation: shimmer-sweep 2.6s linear infinite;
 }
 
-.submitBtn:disabled {
+.submitBtn:disabled,
+.printBtn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -4631,9 +4636,10 @@ const detailExpenseTotal = computed(() => {
 }
 
 .editDetailBtn {
-  border: 1px solid var(--mb-border);
-  background: var(--mb-surface2);
+  border: 1px solid var(--mb-button-secondary-border);
+  background: var(--mb-button-secondary-fill);
   color: var(--mb-text);
+  box-shadow: var(--mb-button-shadow);
 }
 
 .editDetailBtn:active {
@@ -4717,8 +4723,8 @@ const detailExpenseTotal = computed(() => {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: rgba(52, 199, 89, 0.15);
-  color: var(--mb-accent);
+  background: var(--mb-accent-soft-bg);
+  color: var(--mb-positive-ink);
 }
 
 .successIcon svg {
@@ -4748,32 +4754,21 @@ const detailExpenseTotal = computed(() => {
   justify-content: center;
   gap: 10px;
   height: 52px;
-  border: none;
+  border: 1px solid var(--mb-button-primary-border);
   border-radius: 14px;
-  background: linear-gradient(180deg, var(--mb-accent), var(--mb-accent2));
-  color: var(--mb-accent-ink);
+  background: var(--mb-button-primary-fill);
+  color: var(--mb-button-primary-ink);
+  box-shadow: var(--mb-button-shadow);
   font-weight: 800;
   font-size: 16px;
   cursor: pointer;
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   transition: transform 0.15s ease;
 }
 
-.printBtn::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 55%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  transform: translateX(-150%) skewX(-20deg);
-  pointer-events: none;
-  animation: shimmer-sweep 2.2s ease-in-out infinite;
-}
-
-.printBtn:active {
+.printBtn:not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -4788,10 +4783,11 @@ const detailExpenseTotal = computed(() => {
   justify-content: center;
   gap: 10px;
   height: 48px;
-  border: 1px solid var(--mb-border);
+  border: 1px solid var(--mb-button-secondary-border);
   border-radius: 14px;
-  background: var(--mb-surface);
+  background: var(--mb-button-secondary-fill);
   color: var(--mb-text);
+  box-shadow: var(--mb-button-shadow);
   font-weight: 700;
   font-size: 15px;
   cursor: pointer;
@@ -4806,6 +4802,14 @@ const detailExpenseTotal = computed(() => {
 .newTxBtn svg {
   width: 20px;
   height: 20px;
+}
+
+
+
+
+:is(.tabBtn, .paymentBtn, .submitBtn, .printBtn, .newTxBtn, .editDetailBtn, .deleteDetailBtn, .deleteConfirmBtn):focus-visible {
+  outline: 2px solid var(--mb-button-focus);
+  outline-offset: 3px;
 }
 
 .sheet-enter-active,
@@ -4869,10 +4873,6 @@ const detailExpenseTotal = computed(() => {
   transition: all 0.2s ease;
 }
 
-.addCustomBtn:hover {
-  border-color: var(--mb-accent);
-  color: var(--mb-accent);
-}
 
 .addCustomBtn svg {
   width: 18px;
@@ -4916,7 +4916,7 @@ const detailExpenseTotal = computed(() => {
 }
 
 .customCartItem {
-  background: rgba(52, 199, 89, 0.04);
+  background: var(--mb-surface2);
 }
 
 .adjustmentRow {
@@ -4962,9 +4962,9 @@ const detailExpenseTotal = computed(() => {
 }
 
 .historyRangeChip.active {
-  border-color: rgba(52, 199, 89, 0.65);
-  background: rgba(52, 199, 89, 0.14);
-  color: var(--mb-accent);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  color: var(--mb-nav-selected-ink);
 }
 
 .historyRangeIcon {

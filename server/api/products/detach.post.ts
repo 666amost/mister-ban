@@ -6,7 +6,7 @@ import { requireAdmin } from "../../utils/rbac";
 import { readBodyWithSchema } from "../../utils/validate";
 
 const schema = z.object({
-  product_id: z.string().uuid(),
+  product_id: z.guid(),
 });
 
 export default defineEventHandler(async (event) => {

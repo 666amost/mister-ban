@@ -22,6 +22,8 @@ type InventoryRow = {
   avg_unit_cost: number
   sell_price: number | null
   max_stock: number | null
+  default_max_stock: number | null
+  temporary_max_stock: number | null
   last_adj_at: string | null
   last_adj_qty_delta: number | null
   last_adj_by: string | null
@@ -69,12 +71,17 @@ const priceSaveError = ref<string | null>(null)
 
 const lowStockOnly = ref(false)
 const lowStockCount = ref(0)
+const temporaryStockOnly = ref(false)
 
-const maxStockEditMode = ref(false)
+type MaxStockEditMode = "default" | "temporary"
+const maxStockEditMode = ref<MaxStockEditMode | null>(null)
 const maxStockDrafts = ref<Record<string, number | null>>({})
 const maxStockDirty = ref<Set<string>>(new Set())
 const maxStockSaveLoading = ref(false)
 const maxStockSaveError = ref<string | null>(null)
+const rollbackLoadingId = ref<string | null>(null)
+const rollbackError = ref<{ productId: string; message: string } | null>(null)
+const maxStockBusy = computed(() => maxStockSaveLoading.value || rollbackLoadingId.value !== null)
 const exportingPdf = ref(false)
 const showBrandPicker = ref(false)
 const brandPickerLoading = ref(false)
@@ -171,27 +178,45 @@ function cancelPriceEditMode() {
   priceSaveError.value = null
 }
 
-function startMaxStockEditMode() {
+function maxStockDraftValue(row: InventoryRow) {
+  return maxStockEditMode.value === "temporary" ? row.max_stock : row.default_max_stock
+}
+
+function refreshMaxStockDrafts() {
+  for (const row of items.value) {
+    if (!maxStockDirty.value.has(row.product_id)) {
+      maxStockDrafts.value[row.product_id] = maxStockDraftValue(row)
+    }
+  }
+}
+
+function startMaxStockEditMode(mode: MaxStockEditMode) {
   cancelAdjust()
   cancelPriceEditMode()
-  maxStockEditMode.value = true
+  maxStockEditMode.value = mode
   maxStockSaveError.value = null
-  maxStockDrafts.value = Object.fromEntries(items.value.map((i) => [i.product_id, i.max_stock])) as Record<string, number | null>
+  maxStockDrafts.value = {}
   maxStockDirty.value = new Set()
+  rollbackError.value = null
+  refreshMaxStockDrafts()
 }
 
 function cancelMaxStockEditMode() {
-  maxStockEditMode.value = false
+  maxStockEditMode.value = null
   maxStockDrafts.value = {}
   maxStockDirty.value = new Set()
   maxStockSaveError.value = null
 }
 
 function syncMaxStockDraft(productId: string) {
+  const row = items.value.find((i) => i.product_id === productId)
+  if (!row) return
   const rawValue = maxStockDrafts.value[productId]
-  const normalized = rawValue === null || rawValue === undefined || rawValue === 0 ? null : (Number.isFinite(rawValue) ? Math.max(0, Math.trunc(rawValue)) : null)
+  const normalized = typeof rawValue === "number" && Number.isFinite(rawValue) && rawValue > 0
+    ? Math.min(2147483647, Math.trunc(rawValue)) || null
+    : null
   maxStockDrafts.value[productId] = normalized
-  const original = items.value.find((i) => i.product_id === productId)?.max_stock ?? null
+  const original = maxStockDraftValue(row)
   if (normalized === original) {
     maxStockDirty.value.delete(productId)
   } else {
@@ -201,7 +226,11 @@ function syncMaxStockDraft(productId: string) {
 }
 
 async function saveAllMaxStockEdits() {
-  if (maxStockDirty.value.size === 0) return
+  if (!maxStockEditMode.value || maxStockBusy.value || maxStockDirty.value.size === 0) return
+  if (maxStockDirty.value.size > 200) {
+    maxStockSaveError.value = "Maksimal 200 SKU dalam satu penyimpanan. Kurangi jumlah perubahan."
+    return
+  }
   maxStockSaveLoading.value = true
   maxStockSaveError.value = null
   try {
@@ -211,10 +240,10 @@ async function saveAllMaxStockEdits() {
     }))
     await $fetch("/api/inventory/max-stock", {
       method: "POST",
-      body: { items: payload },
+      body: { mode: maxStockEditMode.value, items: payload },
     })
     cancelMaxStockEditMode()
-    await load()
+    await reloadAfterMaxStockChange()
   } catch (error) {
     maxStockSaveError.value = statusMessage(error) ?? "Gagal simpan max stock"
   } finally {
@@ -222,8 +251,39 @@ async function saveAllMaxStockEdits() {
   }
 }
 
+async function reloadAfterMaxStockChange() {
+  await load()
+  if (!errorMessage.value && items.value.length === 0 && currentPage.value > 1) {
+    await load({ reset: true })
+  }
+}
+
+async function rollbackMaxStock(row: InventoryRow) {
+  if (maxStockBusy.value || row.temporary_max_stock === null) return
+  rollbackLoadingId.value = row.product_id
+  rollbackError.value = null
+  try {
+    await $fetch("/api/inventory/max-stock", {
+      method: "POST",
+      body: { mode: "temporary", items: [{ product_id: row.product_id, max_stock: null }] },
+    })
+    await reloadAfterMaxStockChange()
+  } catch (error) {
+    rollbackError.value = { productId: row.product_id, message: statusMessage(error) ?? "Gagal rollback max stock" }
+  } finally {
+    rollbackLoadingId.value = null
+  }
+}
+
 function toggleLowStock() {
   lowStockOnly.value = !lowStockOnly.value
+  if (lowStockOnly.value) temporaryStockOnly.value = false
+  load({ reset: true })
+}
+
+function toggleTemporaryStock() {
+  temporaryStockOnly.value = !temporaryStockOnly.value
+  if (temporaryStockOnly.value) lowStockOnly.value = false
   load({ reset: true })
 }
 
@@ -284,6 +344,9 @@ async function load(options?: { reset?: boolean }) {
     if (lowStockOnly.value) {
       queryParams.low_stock_only = "true"
     }
+    if (temporaryStockOnly.value) {
+      queryParams.temporary_stock_only = "true"
+    }
     const res = await $fetch<{ items: InventoryRow[]; summary: InventorySummary; lowStockCount: number }>("/api/inventory", {
       query: queryParams,
     })
@@ -291,15 +354,11 @@ async function load(options?: { reset?: boolean }) {
     summary.value = res.summary
     lowStockCount.value = res.lowStockCount ?? 0
     hasMore.value = res.items.length === pageLimit.value
-    if (showBrandPicker.value) {
-      showBrandPicker.value = false
-      brandPickerAllItems.value = []
-    }
+    showBrandPicker.value = false
+    brandPickerAllItems.value = []
 
     if (priceEditMode.value) resetPriceDrafts()
-    if (maxStockEditMode.value) {
-      maxStockDrafts.value = Object.fromEntries(res.items.map((i) => [i.product_id, i.max_stock])) as Record<string, number | null>
-    }
+    if (maxStockEditMode.value) refreshMaxStockDrafts()
     if (adjustingId.value && !res.items.some((i) => i.product_id === adjustingId.value)) cancelAdjust()
     activeEditorTooltip.value = null
   } catch (error) {
@@ -593,63 +652,120 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <section class="mb-card">
-      <div class="row">
-        <label class="field">
-          <span>Cari</span>
-          <input v-model="q" class="mb-input" placeholder="SKU / brand / nama..." @keydown.enter.prevent="load({ reset: true })" />
-        </label>
-        <button class="mb-btn" :disabled="isLoading" @click="load({ reset: true })">{{ isLoading ? "Loading..." : "Search" }}</button>
-        <button v-if="q.trim().length" class="mb-btn" :disabled="isLoading" @click="clearSearch">Clear</button>
-        <button
-          :class="lowStockOnly ? 'mb-btnDanger' : 'mb-btn'"
-          type="button"
-          @click="toggleLowStock"
-        >
-          {{ lowStockOnly ? "Semua Stok" : `Stok Rendah (${lowStockCount})` }}
-        </button>
-        <button
-          v-if="me.user.value?.role === 'ADMIN'"
-          :class="maxStockEditMode ? 'mb-btnDanger' : 'mb-btn'"
-          @click="maxStockEditMode ? cancelMaxStockEditMode() : startMaxStockEditMode()"
-        >
-          {{ maxStockEditMode ? "Batal Max Stock" : "Set Max Stock" }}
-        </button>
-        <button
-          v-if="me.user.value?.role === 'ADMIN' && maxStockEditMode"
-          class="mb-btnPrimary"
-          type="button"
-          :disabled="maxStockSaveLoading || maxStockDirty.size === 0"
-          @click="saveAllMaxStockEdits"
-        >
-          {{ maxStockSaveLoading ? "Saving..." : `Save ${maxStockDirty.size} Max Stock` }}
-        </button>
-        <button
-          v-if="me.user.value?.role === 'ADMIN'"
-          :class="priceEditMode ? 'mb-btnDanger' : 'mb-btn'"
-          @click="priceEditMode ? cancelPriceEditMode() : startPriceEditMode()"
-        >
-          {{ priceEditMode ? "Batal Edit Harga" : "Edit Harga" }}
-        </button>
-        <button
-          v-if="me.user.value?.role === 'ADMIN' && priceEditMode"
-          class="mb-btnPrimary"
-          type="button"
-          :disabled="priceSaveLoading || priceDirty.size === 0"
-          @click="saveAllPriceEdits"
-        >
-          {{ priceSaveLoading ? "Saving..." : `Save ${priceDirty.size} Perubahan` }}
-        </button>
+    <section class="mb-card inventoryToolbar">
+      <div class="inventoryToolbarTop">
+        <form class="inventorySearch" role="search" @submit.prevent="!isLoading && !maxStockBusy && load({ reset: true })">
+          <label class="toolbarLabel" for="inventory-search">Cari produk</label>
+          <div class="searchControls">
+            <input id="inventory-search" v-model="q" class="mb-input" placeholder="SKU / brand / nama..." :disabled="maxStockBusy" />
+            <button class="mb-btnPrimary" type="submit" :disabled="isLoading || maxStockBusy">
+              <MbIcon class="actionIcon" name="search" aria-hidden="true" />
+              {{ isLoading ? "Loading..." : "Search" }}
+            </button>
+            <button v-if="q.trim().length" class="mb-btn" type="button" :disabled="isLoading || maxStockBusy" @click="clearSearch">Clear</button>
+          </div>
+        </form>
+        <div class="inventoryFilters" role="group" aria-label="Filter stok">
+          <span class="toolbarLabel">Filter stok</span>
+          <div class="toolbarButtons">
+            <button
+              class="mb-btn mb-btnWarning"
+              type="button"
+              :disabled="isLoading || maxStockBusy"
+              :aria-pressed="lowStockOnly"
+              :title="lowStockOnly ? 'Klik lagi untuk menampilkan semua stok' : 'Tampilkan SKU stok rendah'"
+              @click="toggleLowStock"
+            >
+              <MbIcon class="actionIcon" :name="lowStockOnly ? 'check' : 'alert'" aria-hidden="true" />
+              Stok Rendah <span class="filterCount">{{ lowStockCount }}</span>
+            </button>
+            <button
+              v-if="me.user.value?.role === 'ADMIN'"
+              class="mb-btn mb-btnInfo"
+              type="button"
+              :disabled="isLoading || maxStockBusy"
+              :aria-pressed="temporaryStockOnly"
+              :title="temporaryStockOnly ? 'Klik lagi untuk menampilkan semua stok' : 'Tampilkan SKU dengan target sementara'"
+              @click="toggleTemporaryStock"
+            >
+              <MbIcon class="actionIcon" :name="temporaryStockOnly ? 'check' : 'clock'" aria-hidden="true" />
+              Stok Sementara
+            </button>
+          </div>
+        </div>
       </div>
+      <div v-if="me.user.value?.role === 'ADMIN'" class="inventoryEditGroup" role="group" aria-label="Pengaturan stok dan harga">
+        <span class="toolbarLabel">Pengaturan</span>
+        <div class="toolbarButtons editControls">
+          <button
+            class="mb-btn"
+            :class="{ 'mb-btnInfo': maxStockEditMode === 'default' }"
+            type="button"
+            :aria-pressed="maxStockEditMode === 'default'"
+            :disabled="isLoading || maxStockBusy || maxStockEditMode === 'temporary' || priceEditMode || adjLoading"
+            title="Atur max stock default"
+            @click="maxStockEditMode === 'default' ? cancelMaxStockEditMode() : startMaxStockEditMode('default')"
+          >
+            <MbIcon class="actionIcon" :name="maxStockEditMode === 'default' ? 'rollback' : 'settings'" aria-hidden="true" />
+            {{ maxStockEditMode === 'default' ? "Batal Max Stock" : "Set Max Stock Default" }}
+          </button>
+          <button
+            class="mb-btn mb-btnInfo"
+            type="button"
+            :aria-pressed="maxStockEditMode === 'temporary'"
+            :disabled="isLoading || maxStockBusy || maxStockEditMode === 'default' || priceEditMode || adjLoading"
+            title="Atur max stock sementara selama event"
+            @click="maxStockEditMode === 'temporary' ? cancelMaxStockEditMode() : startMaxStockEditMode('temporary')"
+          >
+            <MbIcon class="actionIcon" :name="maxStockEditMode === 'temporary' ? 'rollback' : 'clock'" aria-hidden="true" />
+            {{ maxStockEditMode === 'temporary' ? "Batal Sementara" : "Set Sementara" }}
+          </button>
+          <button
+            class="mb-btn"
+            :class="{ 'mb-btnInfo': priceEditMode }"
+            type="button"
+            :aria-pressed="priceEditMode"
+            :disabled="isLoading || maxStockBusy || !!maxStockEditMode || priceSaveLoading"
+            @click="priceEditMode ? cancelPriceEditMode() : startPriceEditMode()"
+          >
+            <MbIcon class="actionIcon" :name="priceEditMode ? 'rollback' : 'edit'" aria-hidden="true" />
+            {{ priceEditMode ? "Batal Edit Harga" : "Edit Harga" }}
+          </button>
+          <button
+            v-if="maxStockEditMode"
+            class="mb-btnPrimary inventorySave"
+            type="button"
+            :disabled="isLoading || maxStockBusy || maxStockDirty.size === 0"
+            @click="saveAllMaxStockEdits"
+          >
+            <MbIcon class="actionIcon" name="check" aria-hidden="true" />
+            {{ maxStockSaveLoading ? "Saving..." : `Save ${maxStockDirty.size} ${maxStockEditMode === 'temporary' ? 'Sementara' : 'Default'}` }}
+          </button>
+          <button
+            v-if="priceEditMode"
+            class="mb-btnPrimary inventorySave"
+            type="button"
+            :disabled="priceSaveLoading || priceDirty.size === 0"
+            @click="saveAllPriceEdits"
+          >
+            <MbIcon class="actionIcon" name="check" aria-hidden="true" />
+            {{ priceSaveLoading ? "Saving..." : `Save ${priceDirty.size} Perubahan` }}
+          </button>
+        </div>
+      </div>
+      <p v-if="maxStockEditMode === 'default'" class="hint">Ubah target max stock tetap di kolom Max Stock Default.</p>
+      <p v-if="maxStockEditMode === 'temporary'" class="hint">Isi target max stock selama event di kolom Max Stock, lalu Save. Kosongkan target sementara untuk kembali ke default.</p>
       <p v-if="priceEditMode && priceSaveError" class="error">{{ priceSaveError }}</p>
       <p v-if="maxStockEditMode && maxStockSaveError" class="error">{{ maxStockSaveError }}</p>
     </section>
 
-    <section class="mb-card">
+    <section class="mb-card inventorySummaryCard">
       <div class="summaryGrid">
         <button 
           type="button" 
           :class="['summaryItem', { active: categoryFilter === 'BAN' }]"
+          :aria-pressed="categoryFilter === 'BAN'"
+          :disabled="isLoading || maxStockBusy"
           @click="selectCategory('BAN')"
         >
           <div class="summaryLabel">Total Qty Ban</div>
@@ -658,6 +774,8 @@ onMounted(async () => {
         <button 
           type="button" 
           :class="['summaryItem', { active: categoryFilter === 'SPAREPART' }]"
+          :aria-pressed="categoryFilter === 'SPAREPART'"
+          :disabled="isLoading || maxStockBusy"
           @click="selectCategory('SPAREPART')"
         >
           <div class="summaryLabel">Total Qty Sparepart</div>
@@ -666,6 +784,8 @@ onMounted(async () => {
         <button 
           type="button" 
           :class="['summaryItem', { active: categoryFilter === 'CAIRAN' }]"
+          :aria-pressed="categoryFilter === 'CAIRAN'"
+          :disabled="isLoading || maxStockBusy"
           @click="selectCategory('CAIRAN')"
         >
           <div class="summaryLabel">Total Qty Cairan</div>
@@ -674,6 +794,8 @@ onMounted(async () => {
         <button 
           type="button" 
           :class="['summaryItem', { active: categoryFilter === 'BAN_DALAM' }]"
+          :aria-pressed="categoryFilter === 'BAN_DALAM'"
+          :disabled="isLoading || maxStockBusy"
           @click="selectCategory('BAN_DALAM')"
         >
           <div class="summaryLabel">Total Qty Ban Dalam</div>
@@ -682,6 +804,8 @@ onMounted(async () => {
         <button 
           type="button" 
           :class="['summaryItem', { active: categoryFilter === 'OLI' }]"
+          :aria-pressed="categoryFilter === 'OLI'"
+          :disabled="isLoading || maxStockBusy"
           @click="selectCategory('OLI')"
         >
           <div class="summaryLabel">Total Qty Oli</div>
@@ -690,29 +814,38 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="mb-card">
+    <section class="mb-card inventoryTableCard">
       <div v-if="items.length" class="tableWrap">
-        <table class="table">
+        <table class="table" role="table" aria-label="Daftar inventory">
+          <colgroup>
+            <col class="inventorySkuCol" />
+            <col class="inventoryNameCol" />
+            <col class="inventoryQtyCol" />
+            <col class="inventoryMaxCol" />
+            <col v-if="me.user.value?.role === 'ADMIN'" class="inventoryDefaultCol" />
+            <col class="inventoryPriceCol" />
+            <col v-if="me.user.value?.role === 'ADMIN'" class="inventoryActionCol" />
+          </colgroup>
           <thead>
             <tr>
-              <th>SKU</th>
-              <th>Nama</th>
-              <th style="text-align: right">Qty</th>
-              <th style="text-align: right">Max Stock</th>
-              <th v-if="me.user.value?.role === 'ADMIN'" style="text-align: right" title="Harga modal (rata-rata). Berubah saat tambah stok, tetap saat kurang stok.">Modal (Avg)</th>
-              <th style="text-align: right">Harga Jual</th>
-              <th v-if="me.user.value?.role === 'ADMIN'" style="width: 1%"></th>
+              <th scope="col">SKU</th>
+              <th scope="col">Nama</th>
+              <th scope="col" class="numericCell">Qty</th>
+              <th scope="col" class="numericCell">Max Stock</th>
+              <th v-if="me.user.value?.role === 'ADMIN'" scope="col" class="numericCell" title="Target tetap yang digunakan kembali setelah rollback.">Max Stock Default</th>
+              <th scope="col" class="numericCell">Harga Jual</th>
+              <th v-if="me.user.value?.role === 'ADMIN'" scope="col" class="numericCell actionHeader">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <template v-for="i in items" :key="i.product_id">
-              <tr>
-                <td class="mono">{{ i.sku }}</td>
-                <td>
+              <tr class="inventoryProductRow" role="row">
+                <td class="mono inventorySkuCell" role="cell">{{ i.sku }}</td>
+                <td class="inventoryNameCell" role="cell">
                   <div class="strong">{{ productDisplayName(i.brand, i.name) }}</div>
                   <div class="muted">{{ i.size }}</div>
                 </td>
-                <td style="text-align: right">
+                <td class="numericCell" data-label="Qty" role="cell">
                   {{ i.qty_on_hand }}
                   <div v-if="me.user.value?.role === 'ADMIN' && i.last_adj_at" class="lastEditHint">
                     <button
@@ -726,13 +859,16 @@ onMounted(async () => {
                     </button>
                   </div>
                 </td>
-                <td class="maxStockCell">
-                  <template v-if="maxStockEditMode">
+                <td class="numericCell maxStockCell" data-label="Max Stock" role="cell">
+                  <template v-if="maxStockEditMode === 'temporary'">
                     <input
                       v-model.number="maxStockDrafts[i.product_id]"
                       class="mb-input maxStockInput"
+                      :aria-label="`Max stock sementara ${i.sku}`"
+                      :disabled="maxStockBusy || isLoading"
                       type="number"
                       min="0"
+                      max="2147483647"
                       step="1"
                       placeholder="—"
                       @input="syncMaxStockDraft(i.product_id)"
@@ -747,12 +883,41 @@ onMounted(async () => {
                     </span>
                     <span v-else class="muted">—</span>
                   </template>
+                  <div v-if="i.temporary_max_stock !== null" class="temporaryStockHint">Sementara</div>
                 </td>
-                <td v-if="me.user.value?.role === 'ADMIN'" style="text-align: right">
-                  <template v-if="i.avg_unit_cost > 0">Rp {{ rupiah(i.avg_unit_cost) }}</template>
-                  <template v-else>-</template>
+                <td v-if="me.user.value?.role === 'ADMIN'" class="numericCell maxStockCell" data-label="Max Stock Default" role="cell">
+                  <input
+                    v-if="maxStockEditMode === 'default'"
+                    v-model.number="maxStockDrafts[i.product_id]"
+                    class="mb-input maxStockInput"
+                    :aria-label="`Max stock default ${i.sku}`"
+                    :disabled="maxStockBusy || isLoading"
+                    type="number"
+                    min="0"
+                    max="2147483647"
+                    step="1"
+                    placeholder="—"
+                    @input="syncMaxStockDraft(i.product_id)"
+                  />
+                  <template v-else>
+                    <div class="defaultStockValue">
+                      <span>{{ i.default_max_stock ?? '—' }}</span>
+                      <button
+                        v-if="i.temporary_max_stock !== null"
+                        class="mb-btn mb-btnInfo rollbackBtn"
+                        type="button"
+                        :aria-label="`Rollback max stock ${i.sku} ke default`"
+                        :disabled="isLoading || maxStockBusy || !!maxStockEditMode || priceEditMode || adjLoading"
+                        @click="rollbackMaxStock(i)"
+                      >
+                        <MbIcon class="actionIcon" name="rollback" aria-hidden="true" />
+                        {{ rollbackLoadingId === i.product_id ? 'Saving...' : 'Rollback' }}
+                      </button>
+                    </div>
+                    <div v-if="rollbackError?.productId === i.product_id" class="errorInline rollbackError">{{ rollbackError.message }}</div>
+                  </template>
                 </td>
-                <td style="text-align: right">
+                <td class="numericCell" data-label="Harga Jual" role="cell">
                   <template v-if="priceEditMode">
                     <input
                       v-model.number="priceDrafts[i.product_id]"
@@ -775,14 +940,16 @@ onMounted(async () => {
                     </div>
                   </template>
                 </td>
-                <td v-if="me.user.value?.role === 'ADMIN'" style="text-align: right">
+                <td v-if="me.user.value?.role === 'ADMIN'" class="numericCell inventoryActionCell" role="cell">
                   <button
                     class="mb-btn"
                     type="button"
-                    :disabled="priceEditMode"
-                    :class="{ adjActiveBtn: adjustingId === i.product_id }"
+                    :disabled="priceEditMode || !!maxStockEditMode || maxStockBusy"
+                    :class="{ 'mb-btnInfo': adjustingId === i.product_id }"
+                    :aria-pressed="adjustingId === i.product_id"
                     @click="adjustingId === i.product_id ? cancelAdjust() : startAdjust(i)"
                   >
+                    <MbIcon class="actionIcon" :name="adjustingId === i.product_id ? 'rollback' : 'edit'" aria-hidden="true" />
                     {{ adjustingId === i.product_id ? 'Cancel' : 'Adjust' }}
                   </button>
                 </td>
@@ -838,6 +1005,7 @@ onMounted(async () => {
                         <div class="adjPanelTitle">
                           Adjust Stok — <span class="adjPanelProduct">{{ productDisplayName(i.brand, i.name) }}</span>
                           <span class="adjPanelSize">{{ i.size }}</span>
+                          <span>Modal (Avg) <strong>{{ i.avg_unit_cost > 0 ? `Rp ${rupiah(i.avg_unit_cost)}` : '—' }}</strong></span>
                           <span class="adjPanelQty">Stok saat ini: <strong>{{ i.qty_on_hand }}</strong></span>
                         </div>
                       </div>
@@ -858,7 +1026,7 @@ onMounted(async () => {
                           <button class="mb-btnPrimary" type="button" :disabled="adjLoading" @click="submitAdjust(i.product_id)">
                             {{ adjLoading ? "Saving..." : "Save" }}
                           </button>
-                          <button class="mb-btn" type="button" :disabled="adjLoading" @click="clearAvgCost(i.product_id)">
+                          <button class="mb-btn mb-btnWarning" type="button" :disabled="adjLoading" @click="clearAvgCost(i.product_id)">
                             Kosongkan Avg Cost
                           </button>
                           <button class="mb-btn" type="button" :disabled="adjLoading" @click="cancelAdjust">Cancel</button>
@@ -877,24 +1045,24 @@ onMounted(async () => {
         </table>
       </div>
 
-      <div v-if="!items.length" class="empty">Tidak ada data.</div>
+      <div v-if="!items.length" class="empty">{{ temporaryStockOnly ? 'Tidak ada SKU dengan max stock sementara.' : 'Tidak ada data.' }}</div>
       <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
 
       <div class="paginationBar">
         <div class="pager">
-          <button class="mb-btn" :disabled="isLoading || currentPage <= 1" @click="prevPage">Prev</button>
-          <button class="mb-btn" :disabled="isLoading || !hasMore" @click="nextPage">Next</button>
+          <button class="mb-btn" :disabled="isLoading || maxStockBusy || currentPage <= 1" @click="prevPage">Prev</button>
+          <button class="mb-btn" :disabled="isLoading || maxStockBusy || !hasMore" @click="nextPage">Next</button>
         </div>
         <div class="pageInput">
           <span>Page</span>
-          <input v-model.number="pageInput" class="mb-input" type="number" min="1" step="1" @keydown.enter.prevent="jumpToPage" />
-          <button class="mb-btn" :disabled="isLoading || pageInput === currentPage" @click="jumpToPage">Go</button>
+          <input v-model.number="pageInput" class="mb-input" type="number" min="1" step="1" :disabled="maxStockBusy" @keydown.enter.prevent="jumpToPage" />
+          <button class="mb-btn" :disabled="isLoading || maxStockBusy || pageInput === currentPage" @click="jumpToPage">Go</button>
         </div>
         <button
           v-if="lowStockCount > 0"
           class="mb-btnPrimary"
           type="button"
-          :disabled="exportingPdf"
+          :disabled="exportingPdf || maxStockBusy || isLoading"
           @click="openBrandPicker"
         >
           {{ exportingPdf ? "Exporting..." : `Export Stok Rendah (${lowStockCount})` }}
@@ -943,13 +1111,78 @@ onMounted(async () => {
 .page {
   display: grid;
   gap: 16px;
+  min-width: 0;
 }
-.row {
+.inventoryToolbarTop {
   display: flex;
-  gap: 12px;
-  align-items: end;
-  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-end;
   flex-wrap: wrap;
+}
+.inventorySearch {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.inventoryFilters {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.toolbarLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--mb-muted);
+}
+.searchControls,
+.toolbarButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.searchControls .mb-input {
+  flex: 1;
+  min-width: 0;
+}
+.toolbarButtons {
+  flex-wrap: wrap;
+}
+.inventoryToolbar :is(.mb-btn, .mb-btnPrimary) {
+  height: 40px;
+  white-space: nowrap;
+}
+.actionIcon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.filterCount {
+  min-width: 24px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.inventoryEditGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mb-border2);
+}
+.inventoryEditGroup .toolbarLabel {
+  margin-bottom: 0;
+}
+.editControls {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.inventorySave {
+  margin-left: auto;
 }
 .field {
   display: grid;
@@ -968,13 +1201,13 @@ onMounted(async () => {
 .adjPanel {
   margin-top: 0;
   padding: 12px 14px;
-  border: 1px solid rgba(52, 199, 89, 0.35);
+  border: 1px solid var(--mb-button-info-border);
   border-radius: 12px;
-  background: rgba(52, 199, 89, 0.06);
+  background: var(--mb-surface2);
 }
 .adjRowCell {
   padding: 8px !important;
-  background: rgba(52, 199, 89, 0.03);
+  background: var(--mb-surface);
 }
 .adjInline-enter-active,
 .adjInline-leave-active {
@@ -1017,11 +1250,6 @@ onMounted(async () => {
   align-items: center;
   flex-wrap: wrap;
 }
-.adjActiveBtn {
-  background: rgba(255, 59, 48, 0.12) !important;
-  color: var(--mb-danger) !important;
-  border-color: rgba(255, 59, 48, 0.3) !important;
-}
 .smallField {
   min-width: 160px;
   flex: 0 1 200px;
@@ -1031,7 +1259,7 @@ onMounted(async () => {
   flex: 1 1 260px;
 }
 .priceInput {
-  width: 140px;
+  width: min(140px, 100%);
   margin-left: auto;
   text-align: right;
 }
@@ -1044,10 +1272,11 @@ onMounted(async () => {
   position: relative;
   margin-top: 3px;
   font-size: 11px;
-  color: rgba(52, 199, 89, 0.9);
+  color: var(--mb-positive-ink);
   font-weight: 400;
   font-style: italic;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .editHintBtn {
   background: none;
@@ -1055,12 +1284,12 @@ onMounted(async () => {
   padding: 0;
   color: inherit;
   font: inherit;
+  max-width: 100%;
+  text-align: inherit;
+  overflow-wrap: anywhere;
   cursor: pointer;
   text-decoration: underline dotted;
   text-underline-offset: 2px;
-}
-.editHintBtn:hover {
-  color: rgba(52, 199, 89, 1);
 }
 .editorTooltipText {
   display: block;
@@ -1075,9 +1304,9 @@ onMounted(async () => {
   display: grid;
   gap: 10px;
   padding: 11px 13px;
-  border: 1px solid rgba(52, 199, 89, 0.3);
+  border: 1px solid var(--mb-border2);
   border-radius: 10px;
-  background: rgba(52, 199, 89, 0.05);
+  background: var(--mb-surface2);
   color: var(--mb-text);
   font-style: normal;
   text-align: left;
@@ -1088,7 +1317,7 @@ onMounted(async () => {
 }
 .adjustmentHistoryCell {
   padding: 7px 8px 9px !important;
-  background: rgba(52, 199, 89, 0.02);
+  background: var(--mb-surface);
 }
 .adjustmentHistoryHeader {
   display: flex;
@@ -1152,7 +1381,7 @@ onMounted(async () => {
   font-size: 11px;
 }
 .qtyPositive {
-  color: rgba(52, 199, 89, 1);
+  color: var(--mb-positive-ink);
 }
 .qtyNegative {
   color: var(--mb-danger);
@@ -1169,12 +1398,10 @@ onMounted(async () => {
   overflow-wrap: anywhere;
 }
 .tableWrap {
-  margin-top: 12px;
+  container: inventory-table / inline-size;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
+  min-width: 0;
 }
 .paginationBar {
   margin-top: 12px;
@@ -1201,27 +1428,71 @@ onMounted(async () => {
   width: 90px;
 }
 .table {
-  width: max-content;
+  width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  min-width: 760px;
+  table-layout: fixed;
+}
+.inventorySkuCol {
+  width: 20%;
+}
+.inventoryNameCol {
+  width: auto;
+}
+.inventoryQtyCol {
+  width: 15%;
+}
+.inventoryMaxCol {
+  width: 10%;
+}
+.inventoryDefaultCol {
+  width: 14%;
+}
+.inventoryPriceCol {
+  width: 13%;
+}
+.inventoryActionCol {
+  width: 100px;
 }
 th,
 td {
   padding: 10px 8px;
   border-bottom: 1px solid var(--mb-table-border);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 th {
   text-align: left;
   color: var(--mb-muted);
-  font-weight: 700;
+  background: var(--mb-surface2);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+th:first-child {
+  border-top-left-radius: 8px;
+}
+th:last-child {
+  border-top-right-radius: 8px;
+}
+.numericCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.actionHeader {
+  text-align: center;
+}
+.inventoryActionCell .mb-btn {
+  max-width: 100%;
+  padding-inline: 9px;
+  white-space: nowrap;
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 12px;
 }
 .strong {
-  font-weight: 800;
+  font-weight: 650;
 }
 .muted {
   margin-top: 4px;
@@ -1246,7 +1517,7 @@ th {
   color: var(--mb-danger);
 }
 .lowStockBadge {
-  color: #ff6b6b;
+  color: var(--mb-danger);
   font-weight: 700;
 }
 .qtyNeeded {
@@ -1254,33 +1525,78 @@ th {
   font-weight: 600;
 }
 .maxStockCell {
-  text-align: right;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .maxStockInput {
-  width: 90px;
+  width: min(90px, 100%);
   margin-left: auto;
   text-align: right;
+}
+.temporaryStockHint {
+  margin-top: 3px;
+  color: var(--mb-button-info-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.defaultStockValue {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.rollbackBtn {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.rollbackBtn .actionIcon {
+  width: 14px;
+  height: 14px;
+}
+.rollbackError {
+  margin-top: 4px;
+  max-width: 150px;
+  white-space: normal;
+}
+.inventorySummaryCard {
+  container: inventory-summary / inline-size;
 }
 .summaryGrid {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .summaryItem {
   border: 1px solid var(--mb-border2);
   border-radius: 12px;
   padding: 12px;
-  background: var(--mb-surface);
+  background: linear-gradient(180deg, var(--mb-surface), var(--mb-surface2));
+  color: var(--mb-text);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
   width: 100%;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.summaryItem:focus-visible {
+  outline: 2px solid var(--mb-button-focus);
+  outline-offset: 3px;
+}
+.summaryItem:disabled {
+  cursor: not-allowed;
 }
 .summaryItem.active {
-  border-color: rgba(52, 199, 89, 0.65);
-  background: rgba(52, 199, 89, 0.15);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  color: var(--mb-nav-selected-ink);
+  box-shadow: var(--mb-button-shadow);
   font-weight: 700;
+}
+.summaryItem.active .summaryLabel {
+  color: var(--mb-nav-selected-ink);
 }
 .summaryLabel {
   font-size: 12px;
@@ -1290,7 +1606,27 @@ th {
   margin-top: 6px;
   font-size: 24px;
   line-height: 1.1;
-  font-weight: 900;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+@container inventory-summary (max-width: 620px) {
+  .summaryGrid {
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summaryItem {
+    padding: 10px;
+  }
+
+  .summaryItem:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .summaryValue {
+    font-size: 20px;
+  }
 }
 
 .brandPicker {
@@ -1349,47 +1685,135 @@ th {
   font-size: 13px;
 }
 
-@media (max-width: 900px) {
-  .row {
-    gap: 8px;
+@container inventory-table (max-width: 760px) {
+  .table,
+  .table tbody {
+    display: block;
+    width: 100%;
   }
 
-  .field {
-    min-width: 100%;
+  .table colgroup {
+    display: none;
   }
 
-  .row > .mb-btn,
-  .row > .mb-btnPrimary,
-  .row > .mb-btnDanger {
-    flex: 1 1 calc(50% - 4px);
-    min-width: 0;
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .summaryGrid {
-    gap: 8px;
+  .inventoryProductRow {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid var(--mb-border2);
+    border-radius: 12px;
+    background: var(--mb-surface2);
   }
 
-  .summaryItem {
-    padding: 10px;
+  .inventoryProductRow td {
+    display: block;
+    padding: 0;
+    border: 0;
   }
 
-  .summaryValue {
-    font-size: 20px;
+  .inventoryNameCell {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: 14px;
   }
 
-  .tableWrap {
-    margin-left: -6px;
-    margin-right: -6px;
-    padding: 0 6px 2px;
+  .inventorySkuCell {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: -7px;
+    color: var(--mb-muted);
   }
 
-  .priceInput {
-    width: 120px;
+  .inventoryProductRow td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 5px;
+    color: var(--mb-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .inventoryProductRow .numericCell,
+  .inventoryProductRow .priceInput,
+  .inventoryProductRow .maxStockInput {
+    text-align: left;
+  }
+
+  .defaultStockValue {
+    justify-content: flex-start;
+  }
+
+  .inventoryProductRow .inventoryActionCell {
+    display: flex;
+    justify-content: flex-end;
+    grid-column: 1 / -1;
+    padding-top: 10px;
+    border-top: 1px solid var(--mb-border2);
+  }
+
+  .table tbody > tr:not(.inventoryProductRow) {
+    display: block;
+    margin-bottom: 10px;
+  }
+
+  .table tbody > tr:not(.inventoryProductRow) > td {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0 !important;
   }
 
   .adjustmentHistoryList {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .inventoryToolbarTop {
+    gap: 12px;
+  }
+
+  .inventorySearch,
+  .inventoryFilters {
+    flex: 1 1 100%;
+  }
+
+  .inventoryEditGroup {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .editControls {
+    flex: auto;
+  }
+
+  .inventoryToolbar .toolbarButtons > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    height: auto;
+    min-height: 40px;
+    padding-block: 9px;
+  }
+
+  .inventorySave {
+    margin-left: 0;
+    flex-basis: 100% !important;
+  }
+
+  .field {
+    min-width: 100%;
   }
 
   .paginationBar {
@@ -1404,6 +1828,24 @@ th {
 
   .pageInput .mb-input {
     width: 76px;
+  }
+}
+
+@media (max-width: 480px) {
+  .searchControls {
+    flex-wrap: wrap;
+  }
+
+  .searchControls .mb-input {
+    flex-basis: 100%;
+  }
+
+  .searchControls > button {
+    flex: 1 1 auto;
+  }
+
+  .paginationBar > .mb-btnPrimary {
+    width: 100%;
   }
 }
 </style>

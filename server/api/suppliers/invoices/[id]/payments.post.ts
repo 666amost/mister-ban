@@ -7,7 +7,7 @@ import { addSupplierPayment } from "../../../../modules/suppliers/supplier-invoi
 import { requireAdmin } from "../../../../utils/rbac";
 import { readBodyWithSchema } from "../../../../utils/validate";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 
 function todayIsoDate() {
   return new Date().toISOString().slice(0, 10);

@@ -5,7 +5,7 @@ import { resolveStoreId } from "../../modules/store/store-context";
 import { deleteSale } from "../../modules/sales/sales.service";
 import { requireAdmin } from "../../utils/rbac";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);

@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-const optionalNonEmptyString: z.ZodType<
-  string | undefined,
-  z.ZodTypeDef,
-  unknown
-> = z.preprocess(
+const optionalNonEmptyString = z.preprocess(
   (value) =>
     typeof value === "string" && value.trim().length === 0 ? undefined : value,
   z.string().trim().min(1).optional(),

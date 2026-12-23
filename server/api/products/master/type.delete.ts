@@ -5,7 +5,7 @@ import { requireAdmin } from "../../../utils/rbac";
 import { getQueryWithSchema } from "../../../utils/validate";
 
 const querySchema = z.object({
-  brand_id: z.string().trim().uuid(),
+  brand_id: z.string().trim().pipe(z.guid()),
   product_type: z.string().trim().min(1),
 });
 

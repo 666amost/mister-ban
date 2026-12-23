@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
       offset: query.offset ?? 0,
       category_filter: query.category_filter,
       low_stock_only: query.low_stock_only,
+      temporary_stock_only: query.temporary_stock_only,
     }),
     summarizeInventory(getPool(), storeId, {
       q: query.q,

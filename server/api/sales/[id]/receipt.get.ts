@@ -6,7 +6,7 @@ import { resolveStoreId } from "../../../modules/store/store-context";
 import { getSaleDetail } from "../../../modules/sales/sales.service";
 import { getStoreById } from "../../../modules/stores/stores.repo";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 const paperPresetSchema = z.enum(["57-roll", "58-continuous"]);
 const renderModeSchema = z.enum(["html", "plain", "raw"]);
 

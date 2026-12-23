@@ -7,7 +7,7 @@ import { updateStoreProductForStore } from "../../modules/products/products.serv
 import { requireAdmin } from "../../utils/rbac";
 import { readBodyWithSchema } from "../../utils/validate";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);

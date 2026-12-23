@@ -920,8 +920,12 @@ onMounted(async () => {
           <input v-model="q" class="mb-input" placeholder="SKU / brand / nama..." @keydown.enter.prevent="load()" />
         </label>
         <div class="rowActions">
-          <button class="mb-btn" :disabled="isLoading" @click="load()">{{ isLoading ? "Loading..." : "Search" }}</button>
-          <button :class="priceEditMode ? 'mb-btnDanger' : 'mb-btn'" type="button" @click="priceEditMode ? cancelPriceEditMode() : startPriceEditMode()">
+          <button class="mb-btn mb-btnInfo" :disabled="isLoading" @click="load()">
+            <MbIcon name="search" width="16" height="16" aria-hidden="true" />
+            {{ isLoading ? "Loading..." : "Search" }}
+          </button>
+          <button class="mb-btn" :class="{ 'mb-btnInfo': priceEditMode }" type="button" :aria-pressed="priceEditMode" @click="priceEditMode ? cancelPriceEditMode() : startPriceEditMode()">
+            <MbIcon :name="priceEditMode ? 'rollback' : 'edit'" width="16" height="16" aria-hidden="true" />
             {{ priceEditMode ? "Batal Edit Harga" : "Edit Harga" }}
           </button>
           <button
@@ -933,7 +937,7 @@ onMounted(async () => {
           >
             {{ priceSaveLoading ? "Saving..." : `Save ${priceDirty.size} Perubahan` }}
           </button>
-          <button class="mb-btnPrimary" type="button" @click="showAdd = !showAdd">
+          <button :class="showAdd ? 'mb-btn mb-btnInfo' : 'mb-btnPrimary'" :aria-pressed="showAdd" type="button" @click="showAdd = !showAdd">
             {{ showAdd ? "Tutup" : "Tambah Produk" }}
           </button>
         </div>
@@ -943,9 +947,9 @@ onMounted(async () => {
     </section>
 
     <section v-if="showAdd" class="mb-card">
-      <div class="tabs" role="tablist" aria-label="Tambah produk">
-        <button class="tab" :class="{ active: addTab === 'new' }" type="button" @click="addTab = 'new'">Buat</button>
-        <button class="tab" :class="{ active: addTab === 'master' }" type="button" @click="addTab = 'master'">
+      <div class="tabs" role="group" aria-label="Tambah produk">
+        <button class="mb-btn" :class="{ 'mb-btnInfo': addTab === 'new' }" :aria-pressed="addTab === 'new'" type="button" @click="addTab = 'new'">Buat</button>
+        <button class="mb-btn" :class="{ 'mb-btnInfo': addTab === 'master' }" :aria-pressed="addTab === 'master'" type="button" @click="addTab = 'master'">
           Dari Master
         </button>
       </div>
@@ -974,8 +978,9 @@ onMounted(async () => {
                   v-for="t in filteredCreateTypeSuggestions"
                   :key="t"
                   type="button"
-                  class="chip"
-                  :class="{ active: createForm.product_type === t }"
+                  class="mb-btn chip"
+                  :class="{ 'mb-btnInfo': createForm.product_type === t }"
+                  :aria-pressed="createForm.product_type === t"
                   @click="createForm.product_type = createForm.product_type === t ? '' : t"
                 >{{ t }}</button>
               </div>
@@ -1104,6 +1109,7 @@ onMounted(async () => {
             type="button"
             class="masterPick"
             :class="{ active: selectedMaster?.product_id === p.product_id }"
+            :aria-pressed="selectedMaster?.product_id === p.product_id"
             @click="selectMaster(p)"
           >
             <div class="mTitle">{{ productDisplayName(p.brand, p.name) }} {{ p.size }}</div>
@@ -1207,21 +1213,28 @@ onMounted(async () => {
 
     <section class="mb-card">
       <div v-if="items.length" class="tableWrap">
-        <table class="table">
+        <table class="table" role="table" aria-label="Daftar produk">
+          <colgroup>
+            <col class="productSkuCol" />
+            <col />
+            <col class="productPriceCol" />
+            <col class="productQtyCol" />
+            <col class="productActionCol" />
+          </colgroup>
           <thead>
             <tr>
-              <th>SKU</th>
-              <th>Nama Produk</th>
-              <th style="text-align: right">Harga Jual</th>
-              <th style="text-align: right">Stok</th>
-              <th style="width: 1%"></th>
+              <th scope="col">SKU</th>
+              <th scope="col">Nama Produk</th>
+              <th scope="col" class="numericCell">Harga Jual</th>
+              <th scope="col" class="numericCell">Stok</th>
+              <th scope="col" class="actionHeader">Aksi</th>
             </tr>
           </thead>
           <tbody>
             <template v-for="group in groupedItems" :key="group.key">
               <tr class="groupRow">
                 <td :colspan="5">
-                  <button class="groupToggle" type="button" @click="toggleBrand(group.key)">
+                  <button class="groupToggle" type="button" :aria-expanded="expandedBrands.has(group.key)" @click="toggleBrand(group.key)">
                     <span class="chevron">{{ expandedBrands.has(group.key) ? "▾" : "▸" }}</span>
                     {{ group.label }} ({{ group.total }})
                   </button>
@@ -1231,7 +1244,7 @@ onMounted(async () => {
                 <template v-for="typeGroup in group.types" :key="`${group.key}::${typeGroup.type}`">
                   <tr class="typeRow">
                     <td :colspan="5">
-                      <button class="typeToggle" type="button" @click="toggleType(group.key, typeGroup.type)">
+                      <button class="typeToggle" type="button" :aria-expanded="expandedTypes.has(`${group.key}||${typeGroup.type}`)" @click="toggleType(group.key, typeGroup.type)">
                         <span class="chevron">{{ expandedTypes.has(`${group.key}||${typeGroup.type}`) ? "▾" : "▸" }}</span>
                         {{ typeGroup.type }} ({{ typeGroup.total }})
                       </button>
@@ -1239,13 +1252,13 @@ onMounted(async () => {
                   </tr>
                   <template v-if="expandedTypes.has(`${group.key}||${typeGroup.type}`)">
                     <template v-for="i in typeGroup.rows" :key="i.product_id">
-                      <tr :class="{ rowActive: editingId === i.product_id || editingMasterId === i.product_id || stockingId === i.product_id || confirmDeleteId === i.product_id }">
-                        <td class="mono">{{ i.sku }}</td>
-                        <td>
+                      <tr class="productRow" role="row" :class="{ rowActive: editingId === i.product_id || editingMasterId === i.product_id || stockingId === i.product_id || confirmDeleteId === i.product_id }">
+                        <td class="mono productSkuCell" role="cell">{{ i.sku }}</td>
+                        <td class="productNameCell" role="cell">
                           <div class="strong">{{ i.name }}</div>
                           <div class="muted">{{ i.size }}</div>
                         </td>
-                        <td style="text-align: right">
+                        <td class="numericCell" data-label="Harga Jual" role="cell">
                           <template v-if="priceEditMode">
                             <input
                               v-model.number="priceDrafts[i.product_id]"
@@ -1258,12 +1271,13 @@ onMounted(async () => {
                           </template>
                           <template v-else>Rp {{ rupiah(i.sell_price) }}</template>
                         </td>
-                        <td style="text-align: right">{{ i.qty_on_hand }}</td>
-                        <td style="text-align: right">
+                        <td class="numericCell" data-label="Stok" role="cell">{{ i.qty_on_hand }}</td>
+                        <td class="productActionCell" role="cell">
                           <div class="btnGroup">
                             <button
                               class="mb-btn rowActionBtn"
-                              :class="{ rowActionActive: editingId === i.product_id }"
+                              :class="{ 'mb-btnInfo': editingId === i.product_id }"
+                              :aria-pressed="editingId === i.product_id"
                               type="button"
                               :disabled="priceEditMode"
                               title="Ubah harga jual produk ini"
@@ -1271,20 +1285,24 @@ onMounted(async () => {
                             >Edit Harga</button>
                             <button
                               class="mb-btn rowActionBtn"
-                              :class="{ rowActionActive: stockingId === i.product_id }"
+                              :class="{ 'mb-btnInfo': stockingId === i.product_id }"
+                              :aria-pressed="stockingId === i.product_id"
                               type="button"
                               title="Tambah atau kurangi stok produk ini"
                               @click="stockingId === i.product_id ? cancelStock() : startStock(i)"
                             >Ubah Stok</button>
                             <button
                               class="mb-btn rowActionBtn"
-                              :class="{ rowActionActive: editingMasterId === i.product_id }"
+                              :class="{ 'mb-btnInfo': editingMasterId === i.product_id }"
+                              :aria-pressed="editingMasterId === i.product_id"
                               type="button"
                               title="Edit nama, ukuran, SKU, dan tipe produk ini"
                               @click="editingMasterId === i.product_id ? cancelEditMaster() : startEditMaster(i)"
                             >Edit Info</button>
                             <button
-                              class="mb-btn rowActionBtn rowActionDanger"
+                              class="mb-btn rowActionBtn"
+                              :class="confirmDeleteId === i.product_id ? 'mb-btnInfo' : 'rowActionDanger'"
+                              :aria-pressed="confirmDeleteId === i.product_id"
                               type="button"
                               :disabled="removingId === i.product_id"
                               title="Hapus produk ini dari toko"
@@ -1457,6 +1475,7 @@ onMounted(async () => {
 .page {
   display: grid;
   gap: 16px;
+  min-width: 0;
 }
 .row {
   display: flex;
@@ -1469,36 +1488,25 @@ onMounted(async () => {
   display: flex;
   gap: 10px;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 .field {
   display: grid;
   gap: 6px;
   font-size: 12px;
   flex: 1;
-  min-width: 240px;
+  min-width: min(240px, 100%);
 }
 .tabs {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
 }
-.tab {
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 12px;
-  border: 1px solid var(--mb-border2);
-  background: var(--mb-surface2);
-  color: var(--mb-text);
-  cursor: pointer;
-}
-.tab.active {
-  border-color: rgba(52, 199, 89, 0.9);
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18);
-}
 .form {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 12px;
 }
 .actions {
@@ -1520,7 +1528,7 @@ onMounted(async () => {
 }
 .masterFilters .field {
   flex: 1;
-  min-width: 200px;
+  min-width: min(200px, 100%);
 }
 .derivedBar {
   margin-top: 14px;
@@ -1539,28 +1547,29 @@ onMounted(async () => {
 .masterGrid {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 12px;
 }
 .masterPick {
   text-align: left;
   border: 1px solid var(--mb-border2);
   background: var(--mb-surface2);
+  color: var(--mb-text);
   border-radius: 14px;
   padding: 12px 14px;
   display: grid;
   gap: 10px;
   cursor: pointer;
-}
-.masterPick:hover {
-  border-color: rgba(52, 199, 89, 0.55);
+  overflow-wrap: anywhere;
 }
 .masterPick.active {
-  border-color: rgba(52, 199, 89, 0.9);
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  color: var(--mb-nav-selected-ink);
+  box-shadow: var(--mb-button-shadow);
 }
 .mTitle {
-  font-weight: 900;
+  font-weight: 700;
 }
 .mSub {
   font-size: 12px;
@@ -1574,7 +1583,7 @@ onMounted(async () => {
   background: var(--mb-surface2);
 }
 .attachTitle {
-  font-weight: 900;
+  font-weight: 700;
 }
 .attachSub {
   margin-top: 6px;
@@ -1584,16 +1593,14 @@ onMounted(async () => {
 .attachForm {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 12px;
 }
 .tableWrap {
-  margin-top: 12px;
+  container: products-table / inline-size;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
+  min-width: 0;
 }
 .paginationBar {
   margin-top: 12px;
@@ -1603,14 +1610,18 @@ onMounted(async () => {
   gap: 12px;
 }
 .table {
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
 }
+.productSkuCol { width: 22%; }
+.productPriceCol { width: 13%; }
+.productQtyCol { width: 8%; }
+.productActionCol { width: 35%; }
 .groupRow td {
-  background: rgba(52, 199, 89, 0.08);
-  border-bottom: 1px solid rgba(52, 199, 89, 0.25);
+  background: var(--mb-surface2);
+  padding: 0;
 }
 .groupToggle {
   width: 100%;
@@ -1619,16 +1630,16 @@ onMounted(async () => {
   gap: 8px;
   border: none;
   background: transparent;
-  padding: 6px 4px;
-  font-weight: 800;
-  font-size: 12px;
+  padding: 13px 12px;
+  font-weight: 700;
+  font-size: 13px;
   color: var(--mb-text);
   cursor: pointer;
   text-align: left;
 }
 .typeRow td {
-  background: rgba(52, 199, 89, 0.04);
-  border-bottom: 1px solid rgba(52, 199, 89, 0.18);
+  background: var(--mb-surface);
+  padding: 0;
 }
 .typeToggle {
   width: 100%;
@@ -1637,15 +1648,24 @@ onMounted(async () => {
   gap: 8px;
   border: none;
   background: transparent;
-  padding: 6px 16px;
-  font-weight: 700;
+  padding: 12px 26px;
+  font-weight: 650;
   font-size: 12px;
-  color: var(--mb-text);
+  color: var(--mb-muted);
   cursor: pointer;
   text-align: left;
 }
+:is(.groupToggle, .typeToggle)[aria-expanded="true"] {
+  color: var(--mb-button-info-ink);
+  box-shadow: inset 3px 0 var(--mb-button-info-border);
+}
+:is(.groupToggle, .typeToggle):focus-visible {
+  outline: 2px solid var(--mb-button-focus);
+  outline-offset: -2px;
+}
 .chevron {
   width: 16px;
+  flex: 0 0 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1659,18 +1679,35 @@ th,
 td {
   padding: 10px 8px;
   border-bottom: 1px solid var(--mb-table-border);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 th {
   text-align: left;
   color: var(--mb-muted);
-  font-weight: 700;
+  background: var(--mb-surface2);
+  font-size: 12px;
+  font-weight: 650;
+}
+th:first-child {
+  border-top-left-radius: 8px;
+}
+th:last-child {
+  border-top-right-radius: 8px;
+}
+.numericCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.actionHeader {
+  text-align: center;
 }
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 12px;
 }
 .strong {
-  font-weight: 800;
+  font-weight: 650;
 }
 .muted {
   margin-top: 4px;
@@ -1685,42 +1722,38 @@ th {
   padding: 10px 0;
 }
 .rowActive td {
-  background: rgba(52, 199, 89, 0.04);
+  background: color-mix(in srgb, var(--mb-button-info-fill) 40%, var(--mb-surface));
 }
 .rowActionBtn {
   font-size: 12px;
-  white-space: nowrap;
-}
-.rowActionActive {
-  border-color: rgba(52, 199, 89, 0.8);
-  background: rgba(52, 199, 89, 0.1);
+  min-height: 34px;
+  height: auto;
+  padding: 7px 9px;
+  white-space: normal;
 }
 .rowActionDanger {
-  border-color: rgba(255, 59, 48, 0.4);
-  color: var(--mb-danger);
-}
-.rowActionDanger:hover {
-  background: rgba(255, 59, 48, 0.08);
+  --mb-control-border: var(--mb-badge-expense-border);
+  --mb-control-ink: var(--mb-danger);
 }
 .inlinePanelCell {
   padding: 0 !important;
   border-bottom: none !important;
 }
 .inlinePanel {
-  border-left: 3px solid rgba(52, 199, 89, 0.7);
-  background: rgba(52, 199, 89, 0.04);
+  border-left: 3px solid var(--mb-button-info-border);
+  background: var(--mb-surface2);
   border-bottom: 1px solid var(--mb-table-border);
 }
 .inlinePanelDanger {
-  border-left-color: rgba(255, 59, 48, 0.7);
-  background: rgba(255, 59, 48, 0.04);
+  border-left-color: var(--mb-button-danger-border);
+  background: var(--mb-badge-expense-bg);
 }
 .inlinePanelHeader {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--mb-border2);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1769,14 +1802,15 @@ th {
   flex: 1 1 320px;
 }
 .priceInput {
-  width: 140px;
+  width: min(140px, 100%);
   margin-left: auto;
   text-align: right;
 }
 .btnGroup {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   justify-content: flex-end;
+  flex-wrap: wrap;
 }
 .hint {
   margin-top: 6px;
@@ -1801,7 +1835,7 @@ th {
   color: var(--mb-danger);
 }
 .deleteConfirmRow {
-  background: rgba(255, 59, 48, 0.06);
+  background: var(--mb-badge-expense-bg);
 }
 .deleteConfirmLabel {
   font-size: 13px;
@@ -1813,18 +1847,15 @@ th {
   gap: 8px;
 }
 .deleteTypeBtn {
-  border-color: rgba(255, 59, 48, 0.5);
-  color: var(--mb-danger);
-}
-.deleteTypeBtn:hover {
-  background: rgba(255, 59, 48, 0.1);
+  --mb-control-border: var(--mb-badge-expense-border);
+  --mb-control-ink: var(--mb-danger);
 }
 .deleteTypeConfirm {
   margin-top: 8px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: rgba(255, 59, 48, 0.07);
-  border: 1px solid rgba(255, 59, 48, 0.25);
+  background: var(--mb-badge-expense-bg);
+  border: 1px solid var(--mb-badge-expense-border);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1846,7 +1877,7 @@ th {
 }
 .formSectionTitle {
   padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--mb-surface2);
   border-bottom: 1px solid var(--mb-border2);
   font-size: 11px;
   font-weight: 700;
@@ -1857,7 +1888,7 @@ th {
 .formSectionBody {
   padding: 14px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 12px;
 }
 .skuSection {
@@ -1876,21 +1907,8 @@ th {
   height: 28px;
   padding: 0 12px;
   border-radius: 20px;
-  border: 1px solid var(--mb-border2);
-  background: var(--mb-surface2);
-  color: var(--mb-text);
   font-size: 12px;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
   white-space: nowrap;
-}
-.chip:hover {
-  border-color: rgba(52, 199, 89, 0.6);
-}
-.chip.active {
-  border-color: rgba(52, 199, 89, 0.9);
-  background: rgba(52, 199, 89, 0.12);
-  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.18);
 }
 .typeNewBadge {
   margin-top: 4px;
@@ -1917,6 +1935,71 @@ th {
   letter-spacing: 0;
   color: var(--mb-muted);
 }
+
+@container products-table (max-width: 940px) {
+  .btnGroup {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container products-table (max-width: 740px) {
+  .table, .table tbody, .table tbody > tr, .table tbody > tr > td {
+    display: block;
+    width: 100%;
+  }
+  .table colgroup {
+    display: none;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table .productRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-block: 8px;
+    padding: 12px;
+    border: 1px solid var(--mb-border2);
+    border-radius: 12px;
+    background: var(--mb-surface);
+  }
+  .table .productRow > td {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .table .productRow.rowActive {
+    border-color: var(--mb-button-info-border);
+  }
+  .productNameCell {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .productSkuCell {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    color: var(--mb-muted);
+  }
+  .productRow td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--mb-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .productRow .numericCell, .productRow .priceInput {
+    text-align: left;
+  }
+  .productActionCell {
+    grid-column: 1 / -1;
+  }
+}
 </style>
 
 <style>
@@ -1939,11 +2022,11 @@ th {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 .toastSuccess {
-  background: rgba(52, 199, 89, 0.92);
-  color: #fff;
+  background: var(--mb-button-primary-fill);
+  color: var(--mb-button-primary-ink);
 }
 .toastError {
-  background: rgba(255, 59, 48, 0.92);
+  background: var(--mb-button-danger-fill);
   color: #fff;
 }
 .toast-enter-active,

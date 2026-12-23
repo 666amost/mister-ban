@@ -6,7 +6,7 @@ import { updateSupplier } from "../../modules/suppliers/suppliers.service";
 import { requireAdmin } from "../../utils/rbac";
 import { readBodyWithSchema } from "../../utils/validate";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);

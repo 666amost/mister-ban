@@ -173,7 +173,7 @@ watch(q, () => {
               </td>
               <td style="text-align: right; white-space: nowrap">
                 <template v-if="editingId === s.id">
-                  <button class="mb-btn" :disabled="editLoading" @click="saveEdit">
+                  <button class="mb-btnPrimary" :disabled="editLoading" @click="saveEdit">
                     {{ editLoading ? "..." : "Simpan" }}
                   </button>
                   <button class="mb-btn" :disabled="editLoading" @click="cancelEdit">Batal</button>

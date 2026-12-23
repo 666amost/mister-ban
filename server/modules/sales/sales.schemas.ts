@@ -12,7 +12,7 @@ const paymentTypeSchema = z.enum([
 ]);
 
 const saleItemSchema = z.object({
-  product_id: z.string().uuid(),
+  product_id: z.guid(),
   qty: z.coerce.number().int().positive(),
 });
 
@@ -132,7 +132,7 @@ export const salesListQuerySchema = z.object({
 });
 
 const updateSaleItemSchema = z.object({
-  product_id: z.string().uuid(),
+  product_id: z.guid(),
   qty: z.coerce.number().int().positive(),
 });
 

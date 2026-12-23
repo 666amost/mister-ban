@@ -3,7 +3,7 @@ import { z } from "zod";
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const invoiceItemSchema = z.object({
-  product_id: z.string().uuid(),
+  product_id: z.guid(),
   qty: z.coerce.number().int().positive(),
   unit_cost: z.coerce.number().int().min(0),
 });

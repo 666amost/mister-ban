@@ -10,6 +10,12 @@ type IconName =
   | "users"
   | "theme"
   | "import"
+  | "search"
+  | "alert"
+  | "clock"
+  | "edit"
+  | "rollback"
+  | "check"
 
 defineProps<{ name: IconName; active?: boolean }>()
 </script>
@@ -109,6 +115,34 @@ defineProps<{ name: IconName; active?: boolean }>()
       <circle cx="9" cy="7" r="4" />
       <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </template>
+
+    <template v-else-if="name === 'search'">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m16 16 4 4" />
+    </template>
+
+    <template v-else-if="name === 'alert'">
+      <path d="M10.3 4.5 2 19a1 1 0 0 0 .9 1.5h18.2a1 1 0 0 0 .9-1.5L13.7 4.5a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4" />
+      <path d="M12 16h.01" />
+    </template>
+
+    <template v-else-if="name === 'clock'">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </template>
+
+    <template v-else-if="name === 'edit'">
+      <path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15l-1 5Z" />
+    </template>
+
+    <template v-else-if="name === 'rollback'">
+      <path d="M4 10a8 8 0 1 1 2 8M4 4v6h6" />
+    </template>
+
+    <template v-else-if="name === 'check'">
+      <path d="m5 12 4 4L19 6" />
     </template>
 
     <template v-else>

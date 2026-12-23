@@ -651,11 +651,11 @@ await load()
   cursor: pointer;
 }
 .sumItemStrong {
-  background: rgba(52, 199, 89, 0.1);
-  border-color: rgba(52, 199, 89, 0.35);
+  background: var(--mb-accent-soft-bg);
+  border-color: var(--mb-accent-soft-border);
 }
 .sumItemClickable:focus-visible {
-  outline: 2px solid var(--mb-accent);
+  outline: 2px solid var(--mb-button-focus);
   outline-offset: 2px;
 }
 .tableWrap {

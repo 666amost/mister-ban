@@ -5,7 +5,7 @@ import { updateMasterProductForAdmin } from "../../../modules/products/products.
 import { requireAdmin } from "../../../utils/rbac";
 import { readBodyWithSchema } from "../../../utils/validate";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 const bodySchema = z.object({
   name: z.string().trim().min(1).optional(),
   size: z.string().trim().min(1).optional(),

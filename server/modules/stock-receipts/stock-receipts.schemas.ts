@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-const optionalNonEmptyString: z.ZodType<string | undefined, z.ZodTypeDef, unknown> = z.preprocess(
+const optionalNonEmptyString = z.preprocess(
   (value) =>
     typeof value === "string" && value.trim().length === 0 ? undefined : value,
   z.string().trim().min(1).optional(),
@@ -30,5 +30,5 @@ export const stockReceiptsListQuerySchema = z.object({
 });
 
 export const deleteStockReceiptQuerySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
 });

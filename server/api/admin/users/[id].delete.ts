@@ -5,7 +5,7 @@ import { requireUser } from "../../../modules/auth/session";
 import { badRequest } from "../../../utils/http";
 import { requireAdmin } from "../../../utils/rbac";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);

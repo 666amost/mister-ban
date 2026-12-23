@@ -1,10 +1,10 @@
 import type { H3Event } from "h3";
 import { createError, getQuery, readBody } from "h3";
-import type { ZodType, ZodTypeDef } from "zod";
+import type { ZodType } from "zod";
 
 export async function readBodyWithSchema<T>(
   event: H3Event,
-  schema: ZodType<T, ZodTypeDef, unknown>,
+  schema: ZodType<T>,
 ) {
   const body = await readBody(event);
   const parsed = schema.safeParse(body);
@@ -15,7 +15,7 @@ export async function readBodyWithSchema<T>(
 
 export function getQueryWithSchema<T>(
   event: H3Event,
-  schema: ZodType<T, ZodTypeDef, unknown>,
+  schema: ZodType<T>,
 ) {
   const query = getQuery(event);
   const parsed = schema.safeParse(query);

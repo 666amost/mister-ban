@@ -304,7 +304,7 @@ async function submitInvoice() {
             <div class="itemActions">
               <input v-model.number="x.qty" class="qty" type="number" min="1" />
               <input v-model.number="x.unit_cost" class="qty" type="number" min="0" placeholder="HPP" />
-              <button class="mb-btn" @click="removeProduct(x.product.product_id)">Hapus</button>
+              <button class="mb-btn mb-btnWarning" @click="removeProduct(x.product.product_id)">Hapus</button>
             </div>
           </div>
         </div>
@@ -436,9 +436,6 @@ async function submitInvoice() {
   padding: 10px 12px;
   cursor: pointer;
 }
-.dropdownItem:hover {
-  background: var(--mb-surface2);
-}
 .dropdownEmpty {
   padding: 10px 12px;
   color: var(--mb-muted);
@@ -494,12 +491,13 @@ async function submitInvoice() {
   border-radius: 12px;
   border: 1px solid var(--mb-border);
   background: var(--mb-surface);
+  color: var(--mb-text);
   padding: 0 10px;
   outline: none;
 }
 .qty:focus {
-  border-color: rgba(52, 199, 89, 0.9);
-  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18);
+  border-color: var(--mb-button-focus);
+  box-shadow: 0 0 0 3px var(--mb-focus-ring);
 }
 .actions {
   margin-top: 14px;

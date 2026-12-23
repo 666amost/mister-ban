@@ -156,17 +156,15 @@ onMounted(() => triggerAnimation());
   background: var(--mb-surface2);
   color: var(--mb-text);
   cursor: pointer;
-  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.totalCard:hover {
-  border-color: rgba(52, 199, 89, 0.4);
-  transform: translateY(-1px);
-}
 
 .totalCard.active {
-  border-color: rgba(52, 199, 89, 0.8);
-  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.15);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  color: var(--mb-nav-selected-ink);
+  box-shadow: var(--mb-button-shadow);
 }
 
 .totalLabel {

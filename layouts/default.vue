@@ -337,6 +337,7 @@ async function logout() {
       </div>
 
       <div class="mb-search">
+        <MbIcon class="mb-searchIcon" name="search" aria-hidden="true" />
         <input
           v-model="navQuery"
           class="mb-input mb-searchInput"
@@ -396,6 +397,7 @@ async function logout() {
         </div>
         <div class="mb-topActions">
           <button class="mb-btnSwitch" type="button" @click="cycleThemeMode">
+            <MbIcon name="theme" aria-hidden="true" />
             <span>{{ themeLabel }}</span>
           </button>
           <slot name="top-actions" />
@@ -508,11 +510,9 @@ async function logout() {
   }
 
   .mb-bottomItemBtn.open {
-    border-color: var(--mb-accent-hover-border);
-    background: var(--mb-accent-hover-bg);
-    box-shadow:
-      inset 0 0 0 1px var(--mb-accent-outline),
-      var(--mb-accent-glow-soft);
+    border-color: var(--mb-nav-selected-border);
+    background: var(--mb-nav-selected-fill);
+    color: var(--mb-nav-selected-ink);
   }
 
   .mb-bottomBackdrop {
@@ -596,11 +596,9 @@ async function logout() {
   }
 
   .mb-bottomSheetItem.active {
-    border-color: var(--mb-accent-hover-border);
-    background: var(--mb-accent-hover-bg);
-    box-shadow:
-      inset 0 0 0 1px var(--mb-accent-outline),
-      var(--mb-accent-glow-soft);
+    border-color: var(--mb-nav-selected-border);
+    background: var(--mb-nav-selected-fill);
+    color: var(--mb-nav-selected-ink);
   }
 
   .mb-bottomSheetIcon {

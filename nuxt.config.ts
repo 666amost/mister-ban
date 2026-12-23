@@ -30,8 +30,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-01-31',
   ssr: true,
   devtools: { enabled: true },
-  // A single dual-stack listener serves localhost and 127.0.0.1.
-  devServer: { host: '::', port: 3000 },
+  devServer: { host: 'localhost', port: 3000 },
   typescript: { strict: true },
   css: ["~/assets/css/theme.css", "~/assets/css/public.css"],
   
@@ -76,11 +75,14 @@ export default defineNuxtConfig({
       : {
           build: {
             cssCodeSplit: true,
-            minify: 'esbuild',
-            rollupOptions: {
+            minify: 'oxc',
+            rolldownOptions: {
               output: {
-                manualChunks: {
-                  'vendor': ['vue', '@vue/runtime-dom'],
+                codeSplitting: {
+                  groups: [{
+                    name: 'vendor',
+                    test: /[\\/]node_modules[\\/](?:vue|@vue[\\/](?:runtime-dom|runtime-core|reactivity|shared))[\\/]/,
+                  }],
                 },
               },
             },

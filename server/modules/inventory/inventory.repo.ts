@@ -7,6 +7,8 @@ const inventoryProductCategorySql = buildProductCategoryCaseSql({
   productTypeExpr: "p.product_type",
 });
 
+const effectiveMaxStockSql = "COALESCE(sp.temporary_max_stock, sp.max_stock)";
+
 export type InventoryRow = {
   product_id: string;
   sku: string;
@@ -18,6 +20,8 @@ export type InventoryRow = {
   avg_unit_cost: number;
   sell_price: number | null;
   max_stock: number | null;
+  default_max_stock: number | null;
+  temporary_max_stock: number | null;
   last_adj_at: string | null;
   last_adj_qty_delta: number | null;
   last_adj_by: string | null;
@@ -103,12 +107,14 @@ export async function listInventory(
     offset,
     category_filter,
     low_stock_only,
+    temporary_stock_only,
   }: {
     q?: string;
     limit: number;
     offset: number;
     category_filter?: string;
     low_stock_only?: boolean;
+    temporary_stock_only?: boolean;
   },
 ): Promise<InventoryRow[]> {
   const term = q?.trim() ? q.trim() : null;
@@ -137,7 +143,9 @@ export async function listInventory(
         COALESCE(ib.qty_on_hand, 0) AS qty_on_hand,
         COALESCE(ib.avg_unit_cost, 0) AS avg_unit_cost,
         sp.sell_price,
-        sp.max_stock,
+        ${effectiveMaxStockSql} AS max_stock,
+        sp.max_stock AS default_max_stock,
+        sp.temporary_max_stock,
         la.txn_at AS last_adj_at,
         la.qty_delta AS last_adj_qty_delta,
         la.created_by_email AS last_adj_by,
@@ -206,10 +214,11 @@ export async function listInventory(
         AND (
           $6::boolean IS NOT TRUE
           OR (
-            sp.max_stock IS NOT NULL
-            AND COALESCE(ib.qty_on_hand, 0) < sp.max_stock
+            ${effectiveMaxStockSql} IS NOT NULL
+            AND COALESCE(ib.qty_on_hand, 0) < ${effectiveMaxStockSql}
           )
         )
+        AND ($7::boolean IS NOT TRUE OR sp.temporary_max_stock IS NOT NULL)
       ORDER BY
         CASE WHEN cp.size ~ '-[0-9]+$' THEN CAST(SUBSTRING(cp.size FROM '-([0-9]+)$') AS INTEGER) ELSE 999 END,
         LOWER(TRIM(b.name)),
@@ -218,7 +227,7 @@ export async function listInventory(
       LIMIT $3
       OFFSET $4
     `,
-    [storeId, term, limit, offset, category_filter ?? null, low_stock_only ?? false],
+    [storeId, term, limit, offset, category_filter ?? null, low_stock_only ?? false, temporary_stock_only ?? false],
   );
   return rows as InventoryRow[];
 }
@@ -337,8 +346,8 @@ export async function listLowStock(
         cp.product_type,
         b.name AS brand,
         COALESCE(ib.qty_on_hand, 0)::int AS qty_on_hand,
-        sp.max_stock,
-        (sp.max_stock - COALESCE(ib.qty_on_hand, 0))::int AS qty_needed,
+        ${effectiveMaxStockSql} AS max_stock,
+        (${effectiveMaxStockSql} - COALESCE(ib.qty_on_hand, 0))::int AS qty_needed,
         sp.sell_price
       FROM store_products sp
       JOIN categorized_products cp ON cp.id = sp.product_id
@@ -347,8 +356,8 @@ export async function listLowStock(
         ON ib.store_id = sp.store_id AND ib.product_id = sp.product_id
       WHERE sp.store_id = $1
         AND sp.status = 'active'
-        AND sp.max_stock IS NOT NULL
-        AND COALESCE(ib.qty_on_hand, 0) < sp.max_stock
+        AND ${effectiveMaxStockSql} IS NOT NULL
+        AND COALESCE(ib.qty_on_hand, 0) < ${effectiveMaxStockSql}
         AND ($2::text IS NULL OR cp.category = $2)
         AND ($3::text IS NULL OR LOWER(TRIM(b.name)) = LOWER(TRIM($3)))
       ORDER BY
@@ -366,13 +375,17 @@ export async function updateMaxStock(
   db: DbConn,
   storeId: string,
   items: Array<{ product_id: string; max_stock: number | null }>,
+  mode: "default" | "temporary" = "default",
 ): Promise<void> {
-  if (items.length === 0) return;
-  for (const item of items) {
+  const assignment = mode === "temporary"
+    ? "temporary_max_stock = NULLIF($3::int, max_stock)"
+    : "max_stock = $3";
+  const sortedItems = [...items].sort((a, b) => a.product_id.localeCompare(b.product_id));
+  for (const item of sortedItems) {
     await db.query(
       `
         UPDATE store_products
-        SET max_stock = $3
+        SET ${assignment}
         WHERE store_id = $1 AND product_id = $2
       `,
       [storeId, item.product_id, item.max_stock],
@@ -392,8 +405,8 @@ export async function countLowStock(
         ON ib.store_id = sp.store_id AND ib.product_id = sp.product_id
       WHERE sp.store_id = $1
         AND sp.status = 'active'
-        AND sp.max_stock IS NOT NULL
-        AND COALESCE(ib.qty_on_hand, 0) < sp.max_stock
+        AND ${effectiveMaxStockSql} IS NOT NULL
+        AND COALESCE(ib.qty_on_hand, 0) < ${effectiveMaxStockSql}
     `,
     [storeId],
   );

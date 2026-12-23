@@ -787,10 +787,6 @@ async function logout() {
     border-color 120ms ease,
     box-shadow 120ms ease;
 }
-.summaryToggle:hover {
-  border-color: rgba(52, 199, 89, 0.55);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
-}
 .summaryToggleLabel {
   border-radius: 999px;
   border: 1px solid var(--mb-border2);
@@ -825,18 +821,14 @@ async function logout() {
   cursor: pointer;
   transition:
     border-color 120ms ease,
-    box-shadow 120ms ease,
-    transform 120ms ease;
+    box-shadow 120ms ease;
 }
 
-.summaryTab:hover {
-  transform: translateY(-1px);
-  border-color: rgba(52, 199, 89, 0.5);
-}
 
 .summaryTab.active {
-  border-color: rgba(52, 199, 89, 0.85);
-  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.14);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  color: var(--mb-nav-selected-ink);
 }
 
 .controls {
@@ -858,7 +850,7 @@ async function logout() {
   padding: 14px;
   border: 1px solid var(--mb-border2);
   border-radius: 14px;
-  background: rgba(52, 199, 89, 0.04);
+  background: var(--mb-surface2);
 }
 .globalResultsHead {
   display: flex;
@@ -896,9 +888,6 @@ async function logout() {
   color: var(--mb-text);
   text-align: left;
   cursor: pointer;
-}
-.searchResultItem:hover {
-  border-color: rgba(52, 199, 89, 0.7);
 }
 .resultMain,
 .resultLocation {
@@ -951,21 +940,13 @@ async function logout() {
   color: var(--mb-text);
   padding: 14px;
   cursor: pointer;
-  transition:
-    transform 120ms ease,
-    border-color 120ms ease,
-    box-shadow 120ms ease;
-}
-.storeItem:hover {
-  transform: translateY(-1px);
-  border-color: rgba(52, 199, 89, 0.55);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .storeItem.active {
-  border-color: rgba(52, 199, 89, 0.9);
-  box-shadow:
-    0 0 0 3px rgba(52, 199, 89, 0.18),
-    0 14px 40px rgba(0, 0, 0, 0.08);
+  border-color: var(--mb-nav-selected-border);
+  background: var(--mb-nav-selected-fill);
+  color: var(--mb-nav-selected-ink);
+  box-shadow: var(--mb-button-shadow);
 }
 .storeName {
   font-weight: 800;
@@ -1014,22 +995,6 @@ async function logout() {
 
 .required {
   color: var(--mb-danger);
-}
-
-.mb-btnDanger {
-  border-radius: 10px;
-  border: 1px solid var(--mb-danger);
-  background: var(--mb-danger);
-  color: #fff;
-  padding: 9px 16px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: opacity 120ms ease;
-}
-.mb-btnDanger:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .isHidden {

@@ -7,7 +7,7 @@ import { setAdminStoreCookie } from "../../modules/store/store-context";
 import { forbidden } from "../../utils/http";
 import { readBodyWithSchema } from "../../utils/validate";
 
-const schema = z.object({ store_id: z.string().uuid() });
+const schema = z.object({ store_id: z.guid() });
 
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);

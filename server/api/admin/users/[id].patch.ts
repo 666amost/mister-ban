@@ -7,10 +7,10 @@ import { badRequest } from "../../../utils/http";
 import { requireAdmin } from "../../../utils/rbac";
 import { readBodyWithSchema } from "../../../utils/validate";
 
-const paramsSchema = z.object({ id: z.string().uuid() });
+const paramsSchema = z.object({ id: z.guid() });
 const bodySchema = z.object({
   role: z.enum(["ADMIN", "STAFF"]).optional(),
-  store_id: z.string().uuid().nullable().optional(),
+  store_id: z.guid().nullable().optional(),
   is_active: z.boolean().optional(),
 });
 
