@@ -26,6 +26,25 @@ const assetDirectoryPlugin: Plugin = {
   },
 }
 
+// Nuxt 4.7 still sets css.devSourcemap for both Vite builds.
+// Remove this compatibility plugin once Nuxt uses dev.sourcemap.css itself.
+const cssSourcemapCompatibilityPlugin: Plugin = {
+  name: 'nuxt-css-sourcemap-compatibility',
+  config(config) {
+    const css = config.css
+    if (css?.devSourcemap === undefined) return
+
+    config.dev ??= {}
+    if (typeof config.dev.sourcemap !== 'boolean') {
+      config.dev.sourcemap = {
+        ...config.dev.sourcemap,
+        css: config.dev.sourcemap?.css ?? css.devSourcemap,
+      }
+    }
+    delete css.devSourcemap
+  },
+}
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-01-31',
   ssr: true,
@@ -65,7 +84,7 @@ export default defineNuxtConfig({
   vite:
     process.env.NODE_ENV !== "production"
       ? {
-          plugins: [assetDirectoryPlugin],
+          plugins: [cssSourcemapCompatibilityPlugin, assetDirectoryPlugin],
           resolve: {
             alias: {
               '#app-manifest': appManifestAliasPath,
@@ -73,6 +92,7 @@ export default defineNuxtConfig({
           },
         }
       : {
+          plugins: [cssSourcemapCompatibilityPlugin],
           build: {
             cssCodeSplit: true,
             minify: 'oxc',

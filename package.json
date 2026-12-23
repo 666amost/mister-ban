@@ -37,6 +37,9 @@
     "vue-eslint-parser": "^9.4.0",
     "vue-tsc": "^3.4.4"
   },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
   "overrides": {
     "@mapbox/node-pre-gyp": {
       "tar": "^8.1.12"
