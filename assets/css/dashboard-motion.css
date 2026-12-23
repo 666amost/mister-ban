@@ -9,7 +9,7 @@ html[data-erp-site] { scroll-behavior: auto; }
 
 .mb-shell .mb-navItem.active,
 .mb-shell .mb-bottomItem.active { background: transparent; border-color: transparent; box-shadow: none; }
-.mb-shell .mb-bottomItem { position: relative; isolation: isolate; }
+.mb-shell .mb-bottomItem { position: relative; isolation: isolate; z-index: 1; }
 .mb-navMarker {
   position: absolute;
   inset: 0;
@@ -22,7 +22,12 @@ html[data-erp-site] { scroll-behavior: auto; }
 .mb-nav .mb-navMarker { view-transition-name: erp-nav-marker; }
 .mb-bottomnav .mb-navMarker { view-transition-name: erp-bottom-marker; }
 
+html[data-erp-site]::view-transition { background-color: var(--mb-bg); }
+html[data-erp-site]::view-transition-old(*),
+html[data-erp-site]::view-transition-new(*) { mix-blend-mode: normal; }
 html[data-erp-site]::view-transition-group(*) { animation-duration: 260ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+html[data-erp-site]::view-transition-group(erp-sidebar),
+html[data-erp-site]::view-transition-group(erp-bottomnav) { animation: none; z-index: 20; }
 html[data-erp-site]::view-transition-old(root), html[data-erp-site]::view-transition-new(root),
 html[data-erp-site]::view-transition-old(erp-sidebar), html[data-erp-site]::view-transition-new(erp-sidebar),
 html[data-erp-site]::view-transition-old(erp-topbar), html[data-erp-site]::view-transition-new(erp-topbar),
@@ -33,7 +38,7 @@ html[data-erp-site]::view-transition-old(erp-loading), html[data-erp-site]::view
 html[data-erp-site]::view-transition-old(erp-content), html[data-erp-site]::view-transition-old(erp-title) { animation: erp-content-out 100ms ease both; }
 html[data-erp-site]::view-transition-new(erp-content) { animation: erp-content-in 260ms cubic-bezier(.22, 1, .36, 1) both; }
 html[data-erp-site]::view-transition-new(erp-title) { animation: erp-title-in 180ms ease both; }
-html[data-erp-site]::view-transition-image-pair(erp-content) { isolation: auto; }
+html[data-erp-site]::view-transition-image-pair(erp-content) { isolation: isolate; }
 
 @keyframes erp-content-out { to { opacity: 0; } }
 @keyframes erp-content-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -45,8 +50,26 @@ html[data-erp-site]::view-transition-image-pair(erp-content) { isolation: auto; 
 .erp-page-enter-from { opacity: 0; transform: translateY(8px); }
 .erp-page-leave-to { opacity: 0; }
 
+@media (max-width: 900px) {
+  .mb-shell .mb-sidebar,
+  .mb-shell .mb-bottomnav,
+  .mb-shell .mb-content,
+  .mb-bottomnav .mb-navMarker { view-transition-name: none; }
+  .mb-shell .mb-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .mb-shell .mb-content > * { grid-area: 1 / 1; min-width: 0; }
+  .erp-mobile-enter-active { z-index: 1; transition: opacity 240ms ease; }
+  .erp-mobile-leave-active { z-index: 0; pointer-events: none; transition: opacity 160ms ease 120ms; }
+  .erp-mobile-enter-from,
+  .erp-mobile-leave-to { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-erp-site]::view-transition-group(*), html[data-erp-site]::view-transition-old(*), html[data-erp-site]::view-transition-new(*) { animation: none !important; }
-  .erp-page-enter-active, .erp-page-leave-active { transition: none !important; }
+  .erp-page-enter-active, .erp-page-leave-active,
+  .erp-mobile-enter-active, .erp-mobile-leave-active { transition: none !important; }
   .erp-page-enter-from, .erp-page-leave-to { transform: none; }
 }

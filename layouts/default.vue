@@ -412,7 +412,8 @@ async function logout() {
         <slot />
       </main>
 
-      <nav class="mb-bottomnav" aria-label="Bottom navigation">
+      <nav class="mb-bottomnav" :style="{ '--n': String(bottomItems.length) }" aria-label="Bottom navigation">
+        <span class="mb-bottomIndicator" aria-hidden="true" />
         <template
           v-for="i in bottomItems"
           :key="i.key"
@@ -424,7 +425,6 @@ async function logout() {
             :aria-current="isBottomItemActive(i) ? 'page' : undefined"
             :to="i.to"
           >
-            <span v-if="isBottomItemActive(i)" class="mb-navMarker" aria-hidden="true" />
             <MbIcon class="mb-bottomIcon" :name="i.icon" :active="isBottomItemActive(i)" />
             <span class="mb-bottomLabel">{{ i.label }}</span>
           </NuxtLink>
@@ -438,7 +438,6 @@ async function logout() {
             aria-label="Menu lainnya"
             @click="toggleMoreMenu"
           >
-            <span v-if="isBottomItemActive(i)" class="mb-navMarker" aria-hidden="true" />
             <MbIcon class="mb-bottomIcon" :name="i.icon" :active="isBottomItemActive(i)" />
             <span class="mb-bottomLabel">{{ i.label }}</span>
           </button>
@@ -497,11 +496,59 @@ async function logout() {
 }
 
 .mb-bottomBackdrop,
-.mb-bottomSheet {
+.mb-bottomSheet,
+.mb-bottomIndicator {
   display: none;
 }
 
 @media (max-width: 900px) {
+  .mb-bottomIndicator {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 8px;
+    bottom: 8px;
+    left: 8px;
+    box-sizing: border-box;
+    width: calc((100% - 16px - (var(--n, 4) - 1) * 6px) / var(--n, 4));
+    border: 1px solid var(--mb-nav-selected-border);
+    border-radius: 11px;
+    background: var(--mb-nav-selected-fill);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, 0, 0);
+    transition: transform 320ms cubic-bezier(.22, 1, .36, 1), opacity 160ms ease;
+  }
+
+  .mb-bottomnav:has(.mb-bottomItem.active) .mb-bottomIndicator {
+    opacity: 1;
+  }
+
+  .mb-bottomnav:has(.mb-bottomItem:nth-child(2).active) .mb-bottomIndicator {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .mb-bottomnav:has(.mb-bottomItem:nth-child(3).active) .mb-bottomIndicator {
+    transform: translate3d(calc(100% + 6px), 0, 0);
+  }
+
+  .mb-bottomnav:has(.mb-bottomItem:nth-child(4).active) .mb-bottomIndicator {
+    transform: translate3d(calc(200% + 12px), 0, 0);
+  }
+
+  .mb-bottomnav:has(.mb-bottomItem:nth-child(5).active) .mb-bottomIndicator {
+    transform: translate3d(calc(300% + 18px), 0, 0);
+  }
+
+  .mb-bottomItem,
+  .mb-bottomIcon {
+    transition: color 220ms ease, opacity 220ms ease;
+  }
+
+  .mb-bottomItem {
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .mb-bottomItemBtn {
     font: inherit;
     line-height: inherit;
@@ -634,6 +681,14 @@ async function logout() {
   .mb-mobile-sheet-leave-to {
     transform: translateY(8px);
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-bottomIndicator,
+  .mb-bottomItem,
+  .mb-bottomIcon {
+    transition: none;
   }
 }
 </style>

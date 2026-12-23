@@ -6,12 +6,22 @@ const route = useRoute()
 const config = useRuntimeConfig()
 useSeoMeta({ robots: () => config.public.siteIndexable && route.meta.layout === "public" ? INDEX_ROBOTS : NOINDEX_ROBOTS })
 const nativeTransitions = ref(false)
-onMounted(() => { nativeTransitions.value = typeof document.startViewTransition === "function" })
-const pageTransition = computed(() =>
-  ["public", "default"].includes(String(route.meta.layout ?? "default")) && nativeTransitions.value && route.meta.viewTransition !== false
+const isMobileShell = ref(false)
+
+onMounted(() => {
+  nativeTransitions.value = typeof document.startViewTransition === "function"
+  const media = window.matchMedia("(max-width: 900px)")
+  const sync = () => { isMobileShell.value = media.matches }
+  sync()
+  media.addEventListener("change", sync)
+})
+const pageTransition = computed(() => {
+  const layout = String(route.meta.layout ?? "default")
+  if (layout === "default" && isMobileShell.value) return { name: "erp-mobile" }
+  return ["public", "default"].includes(layout) && nativeTransitions.value && route.meta.viewTransition !== false
     ? false
-    : route.meta.pageTransition ?? { name: (route.meta.layout ?? "default") === "default" ? "erp-page" : "page", mode: "out-in" as const },
-)
+    : route.meta.pageTransition ?? { name: layout === "default" ? "erp-page" : "page", mode: "out-in" as const }
+})
 </script>
 
 <template>

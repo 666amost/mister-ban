@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useRequestFetch } from '#app'
+import { onMounted } from "vue"
+import { useNuxtApp, useRequestFetch } from "#app"
 
 const me = useMe();
 const storeContext = useStoreContext();
@@ -122,7 +123,12 @@ async function loadMonthly() {
   }
 }
 
-await loadMonthly();
+const isClientNav = import.meta.client && !useNuxtApp().isHydrating;
+if (isClientNav && isAdmin.value) isLoadingMonthly.value = true;
+onMounted(() => {
+  if (isClientNav) void loadMonthly();
+});
+if (!isClientNav) await loadMonthly();
 
 watch(
   () => storeContext.store.value?.id,
