@@ -220,6 +220,7 @@ export async function listInventory(
         )
         AND ($7::boolean IS NOT TRUE OR sp.temporary_max_stock IS NOT NULL)
       ORDER BY
+        CASE WHEN $6::boolean IS TRUE THEN LOWER(TRIM(b.name)) END,
         CASE WHEN cp.size ~ '-[0-9]+$' THEN CAST(SUBSTRING(cp.size FROM '-([0-9]+)$') AS INTEGER) ELSE 999 END,
         LOWER(TRIM(b.name)),
         CASE WHEN cp.size ~ '^[0-9]+' THEN CAST(SUBSTRING(cp.size FROM '^([0-9]+)') AS INTEGER) ELSE 999 END,

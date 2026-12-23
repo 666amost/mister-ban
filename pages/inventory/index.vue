@@ -669,7 +669,7 @@ onMounted(async () => {
           <span class="toolbarLabel">Filter stok</span>
           <div class="toolbarButtons">
             <button
-              class="mb-btn mb-btnWarning"
+              class="mb-btnPrimary mb-btnWarning inventoryFilterButton"
               type="button"
               :disabled="isLoading || maxStockBusy"
               :aria-pressed="lowStockOnly"
@@ -681,7 +681,7 @@ onMounted(async () => {
             </button>
             <button
               v-if="me.user.value?.role === 'ADMIN'"
-              class="mb-btn mb-btnInfo"
+              class="mb-btnPrimary mb-btnInfo inventoryFilterButton"
               type="button"
               :disabled="isLoading || maxStockBusy"
               :aria-pressed="temporaryStockOnly"
@@ -1164,6 +1164,32 @@ onMounted(async () => {
   font-size: 11px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.inventoryFilterButton {
+  transition: border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease, transform 140ms ease;
+}
+.inventoryFilterButton.mb-btnWarning[aria-pressed="false"] {
+  --mb-control-fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mb-button-warning-fill) 90%, white),
+    color-mix(in srgb, var(--mb-button-warning-fill) 85%, black)
+  );
+  box-shadow: var(--mb-button-shadow);
+}
+.inventoryFilterButton.mb-btnInfo[aria-pressed="false"] {
+  --mb-control-fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mb-button-info-fill) 90%, white),
+    color-mix(in srgb, var(--mb-button-info-fill) 85%, black)
+  );
+  box-shadow: var(--mb-button-shadow);
+}
+.inventoryFilterButton[aria-pressed="true"] {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+  transform: translateY(1px);
+}
+.inventoryFilterButton[aria-pressed="true"]:disabled {
+  opacity: 1;
 }
 .inventoryEditGroup {
   display: flex;
