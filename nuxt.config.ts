@@ -97,6 +97,9 @@ export default defineNuxtConfig({
             cssCodeSplit: true,
             minify: 'oxc',
             rolldownOptions: {
+              checks: {
+                bundlerTimings: false,
+              },
               output: {
                 codeSplitting: {
                   groups: [{
