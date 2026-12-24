@@ -44,7 +44,17 @@ const dailyStoreSummary = ref<StoreSummary[]>([]);
 const monthlyStoreSummary = ref<StoreSummary[]>([]);
 const dailySummaryCache = ref<SummaryCache>({});
 const monthlySummaryCache = ref<SummaryCache>({});
-const activeSummaryTab = ref<SummaryTab>("day");
+const activeSummaryTab = ref<SummaryTab | "year">("day");
+const annualStore = ref("");
+const currentMonth = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" }).slice(0, 7);
+const currentYear = Number(currentMonth.slice(0, 4));
+const annualYears = Array.from({ length: currentYear - 2026 + 1 }, (_, index) => currentYear - index);
+const annualYear = ref(currentYear);
+type MonthTotals = { month: number; transactions: number; omzet: number };
+const annualCache = reactive(new Map<string, MonthTotals[]>());
+const annualKey = computed(() => `${annualStore.value}:${annualYear.value}`);
+const annualErrors = reactive(new Set<string>());
+const annualPending = reactive(new Set<string>());
 const summaryDate = ref(new Date().toISOString().slice(0, 10));
 const summaryMonth = ref(new Date().toISOString().slice(0, 7));
 const isDailySummaryLoading = ref(false);
@@ -152,6 +162,10 @@ async function loadStores() {
   try {
     const res = await $fetch<{ stores: Store[] }>("/api/stores");
     stores.value = res.stores;
+    if (!stores.value.some((store) => store.id === annualStore.value)) {
+      annualStore.value = stores.value.find((store) => store.id === storeContext.store.value?.id)?.id
+        ?? stores.value[0]?.id ?? "";
+    }
     selectedStoreId.value =
       storeContext.store.value?.id ?? selectedStoreId.value;
   } catch (error: unknown) {
@@ -178,6 +192,9 @@ const activeSummaryLoading = computed(() => {
 });
 
 const activeSummaryDescription = computed(() => {
+  if (activeSummaryTab.value === "year") {
+    return "Bandingkan jumlah transaksi atau omzet satu toko dari Januari sampai Desember.";
+  }
   if (activeSummaryTab.value === "day") {
     return "Ringkasan omzet, profit & transaksi semua toko pada tanggal terpilih.";
   }
@@ -270,8 +287,21 @@ async function loadSummary(tab: SummaryTab) {
   }
 }
 
-async function ensureSummaryLoaded(tab: SummaryTab) {
-  await loadSummary(tab);
+async function loadAnnualSummary() {
+  const key = annualKey.value;
+  if (!annualStore.value || annualCache.has(key) || annualPending.has(key)) return;
+  annualPending.add(key);
+  annualErrors.delete(key);
+  try {
+    const result = await $fetch<{ months: MonthTotals[] }>("/api/reports/store-year", {
+      query: { store_id: annualStore.value, year: annualYear.value },
+    });
+    annualCache.set(key, result.months);
+  } catch {
+    annualErrors.add(key);
+  } finally {
+    annualPending.delete(key);
+  }
 }
 
 watch(summaryDate, () => {
@@ -284,15 +314,12 @@ watch(summaryMonth, () => {
   loadSummary("month");
 });
 
-watch(activeSummaryTab, (tab) => {
-  if (!isSummaryOpen.value) return;
-  ensureSummaryLoaded(tab);
+watch([isSummaryOpen, activeSummaryTab], ([open, tab]) => {
+  if (open && tab !== "year") loadSummary(tab);
 });
 
-watch(isSummaryOpen, (open) => {
-  if (open) {
-    ensureSummaryLoaded(activeSummaryTab.value);
-  }
+watch([isSummaryOpen, activeSummaryTab, annualKey], ([open, tab]) => {
+  if (open && tab === "year") loadAnnualSummary();
 });
 
 onMounted(async () => {
@@ -706,6 +733,16 @@ async function logout() {
                   >
                     Per Bulan
                   </button>
+                  <button
+                    type="button"
+                    class="summaryTab"
+                    :class="{ active: activeSummaryTab === 'year' }"
+                    role="tab"
+                    :aria-selected="activeSummaryTab === 'year'"
+                    @click="activeSummaryTab = 'year'"
+                  >
+                    Tahunan
+                  </button>
                 </div>
                 <p class="cardSub">
                   {{ activeSummaryDescription }}
@@ -718,14 +755,36 @@ async function logout() {
                 class="mb-input periodPicker"
               />
               <input
-                v-else
+                v-else-if="activeSummaryTab === 'month'"
                 v-model="summaryMonth"
                 type="month"
                 class="mb-input periodPicker"
               />
             </div>
 
-            <div v-if="activeSummaryLoading" class="chartLoading">
+            <template v-if="activeSummaryTab === 'year'">
+              <div class="annualFilters">
+                <select v-model="annualStore" class="mb-input" aria-label="Toko">
+                  <option v-for="store in stores" :key="store.id" :value="store.id">{{ store.name }}</option>
+                </select>
+                <select v-model="annualYear" class="mb-input" aria-label="Tahun">
+                  <option v-for="year in annualYears" :key="year" :value="year">{{ year }}</option>
+                </select>
+              </div>
+              <p v-if="!annualStore">Belum ada toko.</p>
+              <StoreYearChart
+                v-else-if="annualCache.has(annualKey)"
+                :months="annualCache.get(annualKey) ?? []"
+                :year="annualYear"
+                :current-month="currentMonth"
+              />
+              <p v-else-if="annualErrors.has(annualKey)" role="alert">
+                Gagal memuat grafik tahunan.
+                <button type="button" class="mb-btn" @click="loadAnnualSummary">Coba lagi</button>
+              </p>
+              <MbSkeleton v-else style="height: 240px" />
+            </template>
+            <div v-else-if="activeSummaryLoading" class="chartLoading">
               <MbSkeleton style="height: 160px" />
             </div>
             <StoreComparisonChart
@@ -805,9 +864,17 @@ async function logout() {
 }
 
 .summaryTabs {
+  flex-wrap: wrap;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+.annualFilters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  gap: 8px;
+  max-width: 520px;
+  margin-block: 12px;
 }
 
 .summaryTab {

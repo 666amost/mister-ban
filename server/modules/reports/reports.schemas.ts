@@ -5,6 +5,11 @@ const monthSchema = z.string().regex(/^\d{4}-\d{2}$/);
 const monthlyReportBrandSchema = z.string().trim().min(1).max(80);
 const periodSchema = z.enum(["day", "month"]);
 
+export const yearlyStoreQuerySchema = z.object({
+  store_id: z.guid(),
+  year: z.coerce.number().int().min(2026).max(9998),
+});
+
 export const dailyReportQuerySchema = z.object({
   date: dateSchema.optional(),
 });
