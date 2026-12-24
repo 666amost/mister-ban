@@ -56,6 +56,8 @@ const summary = ref<InventorySummary>({
 const isLoading = ref(false)
 const errorMessage = ref<string | null>(null)
 const q = ref("")
+const searchInput = ref<HTMLInputElement | null>(null)
+let inventoryRequest: AbortController | undefined
 const pageLimit = ref(50)
 const pageOffset = ref(0)
 const currentPage = ref(1)
@@ -328,6 +330,9 @@ function resetPaging() {
 }
 
 async function load(options?: { reset?: boolean }) {
+  inventoryRequest?.abort()
+  const request = new AbortController()
+  inventoryRequest = request
   const reset = options?.reset ?? false
   if (reset) resetPaging()
   isLoading.value = true
@@ -349,7 +354,9 @@ async function load(options?: { reset?: boolean }) {
     }
     const res = await $fetch<{ items: InventoryRow[]; summary: InventorySummary; lowStockCount: number }>("/api/inventory", {
       query: queryParams,
+      signal: request.signal,
     })
+    if (request.signal.aborted) return
     items.value = res.items
     summary.value = res.summary
     lowStockCount.value = res.lowStockCount ?? 0
@@ -362,6 +369,7 @@ async function load(options?: { reset?: boolean }) {
     if (adjustingId.value && !res.items.some((i) => i.product_id === adjustingId.value)) cancelAdjust()
     activeEditorTooltip.value = null
   } catch (error) {
+    if (request.signal.aborted) return
     errorMessage.value = statusMessage(error) ?? "Gagal memuat inventory"
     summary.value = {
       ban_qty: 0,
@@ -371,7 +379,10 @@ async function load(options?: { reset?: boolean }) {
       oli_qty: 0,
     }
   } finally {
-    isLoading.value = false
+    if (inventoryRequest === request) {
+      inventoryRequest = undefined
+      isLoading.value = false
+    }
   }
 }
 
@@ -397,6 +408,12 @@ async function jumpToPage() {
   currentPage.value = target
   pageOffset.value = (target - 1) * pageLimit.value
   await load()
+}
+
+function submitSearch() {
+  if (maxStockBusy.value) return
+  searchInput.value?.blur()
+  return load({ reset: true })
 }
 
 function clearSearch() {
@@ -654,13 +671,13 @@ onMounted(async () => {
   <div class="page">
     <section class="mb-card inventoryToolbar">
       <div class="inventoryToolbarTop">
-        <form class="inventorySearch" role="search" @submit.prevent="!isLoading && !maxStockBusy && load({ reset: true })">
+        <form class="inventorySearch" role="search" @submit.prevent="submitSearch">
           <label class="toolbarLabel" for="inventory-search">Cari produk</label>
           <div class="searchControls">
-            <input id="inventory-search" v-model="q" class="mb-input" placeholder="SKU / brand / nama..." :disabled="maxStockBusy" />
-            <button class="mb-btnPrimary" type="submit" :disabled="isLoading || maxStockBusy">
+            <input id="inventory-search" ref="searchInput" v-model="q" class="mb-input" enterkeyhint="search" placeholder="SKU / brand / nama..." :disabled="maxStockBusy" />
+            <button class="mb-btnPrimary" type="submit" :disabled="maxStockBusy">
               <MbIcon class="actionIcon" name="search" aria-hidden="true" />
-              {{ isLoading ? "Loading..." : "Search" }}
+              Search
             </button>
             <button v-if="q.trim().length" class="mb-btn" type="button" :disabled="isLoading || maxStockBusy" @click="clearSearch">Clear</button>
           </div>
@@ -814,7 +831,8 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="mb-card inventoryTableCard">
+    <section class="mb-card inventoryTableCard" :aria-busy="isLoading">
+      <div v-if="isLoading" role="status">Memuat stok...</div>
       <div v-if="items.length" class="tableWrap">
         <table class="table" role="table" aria-label="Daftar inventory">
           <colgroup>
@@ -1045,7 +1063,7 @@ onMounted(async () => {
         </table>
       </div>
 
-      <div v-if="!items.length" class="empty">{{ temporaryStockOnly ? 'Tidak ada SKU dengan max stock sementara.' : 'Tidak ada data.' }}</div>
+      <div v-if="!isLoading && !items.length" class="empty">{{ temporaryStockOnly ? 'Tidak ada SKU dengan max stock sementara.' : 'Tidak ada data.' }}</div>
       <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
 
       <div class="paginationBar">
@@ -1723,7 +1741,20 @@ th:last-child {
   }
 
   .table {
+    width: 100cqw;
     min-width: 760px;
+  }
+
+  .inventoryNameCol {
+    width: min(57cqw, 220px);
+  }
+
+  .inventoryQtyCol {
+    width: min(34cqw, 135px);
+  }
+
+  .inventoryPriceCol {
+    width: auto;
   }
 
   .adjustmentHistoryList {
