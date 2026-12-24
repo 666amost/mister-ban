@@ -28,8 +28,9 @@ const items = ref<ProductRow[]>([])
 const isLoading = ref(false)
 const errorMessage = ref<string | null>(null)
 const q = ref("")
-const expandedBrands = ref<Set<string>>(new Set())
-const expandedTypes = ref<Set<string>>(new Set())
+const expandByDefault = ref(false)
+const expandedBrands = reactive(new Map<string, boolean>())
+const expandedTypes = reactive(new Map<string, boolean>())
 
 function canonicalBrandLabel(raw: string) {
   const brand = raw.trim()
@@ -83,23 +84,16 @@ const groupedItems = computed(() => {
   return groups.sort((a, b) => a.label.localeCompare(b.label, "id-ID", { sensitivity: "base" }))
 })
 
-function toggleBrand(brandKey: string) {
-  if (expandedBrands.value.has(brandKey)) {
-    expandedBrands.value.delete(brandKey)
-  } else {
-    expandedBrands.value.add(brandKey)
-  }
-  expandedBrands.value = new Set(expandedBrands.value)
+function isBrandExpanded(brandKey: string) {
+  return expandedBrands.get(brandKey) ?? expandByDefault.value
+}
+
+function isTypeExpanded(brandKey: string, type: string) {
+  return expandedTypes.get(brandKey + "||" + type) ?? expandByDefault.value
 }
 
 function toggleType(brandKey: string, type: string) {
-  const key = `${brandKey}||${type}`
-  if (expandedTypes.value.has(key)) {
-    expandedTypes.value.delete(key)
-  } else {
-    expandedTypes.value.add(key)
-  }
-  expandedTypes.value = new Set(expandedTypes.value)
+  expandedTypes.set(brandKey + "||" + type, !isTypeExpanded(brandKey, type))
 }
 
 const priceEditMode = ref(false)
@@ -448,7 +442,7 @@ async function createProduct() {
     showAdd.value = false
     await load()
     const brandKey = canonicalBrandLabel(resolvedBrand).toLowerCase()
-    expandedBrands.value = new Set([...expandedBrands.value, brandKey])
+    expandedBrands.set(brandKey, true)
     showToast("Produk berhasil ditambahkan")
   } catch (error) {
     createError.value = statusMessage(error) ?? "Gagal membuat produk"
@@ -724,7 +718,7 @@ async function attachSelected() {
     await load()
     const addedBrand = selectedMaster.value?.brand ?? ""
     const brandKey = canonicalBrandLabel(addedBrand).toLowerCase()
-    expandedBrands.value = new Set([...expandedBrands.value, brandKey])
+    expandedBrands.set(brandKey, true)
     showToast("Produk berhasil ditambahkan ke toko")
     selectedMaster.value = null
     showAdd.value = false
@@ -907,6 +901,7 @@ async function submitStock(productId: string) {
 }
 
 onMounted(async () => {
+  expandByDefault.value = window.matchMedia("(min-width: 1024px)").matches
   await load()
 })
 </script>
@@ -1234,23 +1229,23 @@ onMounted(async () => {
             <template v-for="group in groupedItems" :key="group.key">
               <tr class="groupRow">
                 <td :colspan="5">
-                  <button class="groupToggle" type="button" :aria-expanded="expandedBrands.has(group.key)" @click="toggleBrand(group.key)">
-                    <span class="chevron">{{ expandedBrands.has(group.key) ? "▾" : "▸" }}</span>
+                  <button class="groupToggle" type="button" :aria-expanded="isBrandExpanded(group.key)" @click="expandedBrands.set(group.key, !isBrandExpanded(group.key))">
+                    <span class="chevron">{{ isBrandExpanded(group.key) ? "▾" : "▸" }}</span>
                     {{ group.label }} ({{ group.total }})
                   </button>
                 </td>
               </tr>
-              <template v-if="expandedBrands.has(group.key)">
+              <template v-if="isBrandExpanded(group.key)">
                 <template v-for="typeGroup in group.types" :key="`${group.key}::${typeGroup.type}`">
                   <tr class="typeRow">
                     <td :colspan="5">
-                      <button class="typeToggle" type="button" :aria-expanded="expandedTypes.has(`${group.key}||${typeGroup.type}`)" @click="toggleType(group.key, typeGroup.type)">
-                        <span class="chevron">{{ expandedTypes.has(`${group.key}||${typeGroup.type}`) ? "▾" : "▸" }}</span>
+                      <button class="typeToggle" type="button" :aria-expanded="isTypeExpanded(group.key, typeGroup.type)" @click="toggleType(group.key, typeGroup.type)">
+                        <span class="chevron">{{ isTypeExpanded(group.key, typeGroup.type) ? "▾" : "▸" }}</span>
                         {{ typeGroup.type }} ({{ typeGroup.total }})
                       </button>
                     </td>
                   </tr>
-                  <template v-if="expandedTypes.has(`${group.key}||${typeGroup.type}`)">
+                  <template v-if="isTypeExpanded(group.key, typeGroup.type)">
                     <template v-for="i in typeGroup.rows" :key="i.product_id">
                       <tr class="productRow" role="row" :class="{ rowActive: editingId === i.product_id || editingMasterId === i.product_id || stockingId === i.product_id || confirmDeleteId === i.product_id }">
                         <td class="mono productSkuCell" role="cell">{{ i.sku }}</td>
@@ -1618,10 +1613,22 @@ onMounted(async () => {
   border-collapse: collapse;
   font-size: 13px;
 }
-.productSkuCol { width: 22%; }
-.productPriceCol { width: 13%; }
+.productSkuCol { width: 21%; }
+.productPriceCol { width: 14%; }
 .productQtyCol { width: 8%; }
-.productActionCol { width: 35%; }
+.productActionCol { width: 36%; }
+.productRow:where(:hover) td {
+  background: var(--mb-surface2);
+}
+.productSkuCell {
+  line-height: 1.5;
+}
+.productRow .numericCell {
+  white-space: nowrap;
+}
+.productActionCell {
+  padding-inline: 12px;
+}
 .groupRow td {
   background: var(--mb-surface2);
   padding: 0;
@@ -1633,7 +1640,7 @@ onMounted(async () => {
   gap: 8px;
   border: none;
   background: transparent;
-  padding: 13px 12px;
+  padding: 10px 12px;
   font-weight: 700;
   font-size: 13px;
   color: var(--mb-text);
@@ -1651,7 +1658,7 @@ onMounted(async () => {
   gap: 8px;
   border: none;
   background: transparent;
-  padding: 12px 26px;
+  padding: 8px 26px;
   font-weight: 650;
   font-size: 12px;
   color: var(--mb-muted);
@@ -1728,6 +1735,7 @@ th:last-child {
   background: color-mix(in srgb, var(--mb-button-info-fill) 40%, var(--mb-surface));
 }
 .rowActionBtn {
+  min-width: 0;
   font-size: 12px;
   min-height: 34px;
   height: auto;
@@ -1810,10 +1818,9 @@ th:last-child {
   text-align: right;
 }
 .btnGroup {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
 }
 .hint {
   margin-top: 6px;
@@ -1939,27 +1946,15 @@ th:last-child {
   color: var(--mb-muted);
 }
 
-@container products-table (max-width: 940px) {
+@container products-table (max-width: 1099px) {
   .btnGroup {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @container products-table (max-width: 740px) {
   .table {
-    min-width: 1000px;
-  }
-
-  .productSkuCol,
-  .table thead th:first-child,
-  .productSkuCell {
-    display: none;
-  }
-
-  .btnGroup {
-    display: flex;
-    flex-wrap: nowrap;
+    min-width: 740px;
   }
 }
 </style>
