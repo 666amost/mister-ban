@@ -50,7 +50,7 @@ const currentMonth = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ja
 const currentYear = Number(currentMonth.slice(0, 4));
 const annualYears = Array.from({ length: currentYear - 2026 + 1 }, (_, index) => currentYear - index);
 const annualYear = ref(currentYear);
-type MonthTotals = { month: number; transactions: number; omzet: number };
+type MonthTotals = { month: number; qty_ban: number; omzet: number };
 const annualCache = reactive(new Map<string, MonthTotals[]>());
 const annualKey = computed(() => `${annualStore.value}:${annualYear.value}`);
 const annualErrors = reactive(new Set<string>());
@@ -193,13 +193,13 @@ const activeSummaryLoading = computed(() => {
 
 const activeSummaryDescription = computed(() => {
   if (activeSummaryTab.value === "year") {
-    return "Bandingkan jumlah transaksi atau omzet satu toko dari Januari sampai Desember.";
+    return "Bandingkan QTY Ban atau omzet satu toko dari Januari sampai Desember.";
   }
   if (activeSummaryTab.value === "day") {
-    return "Ringkasan omzet, profit & transaksi semua toko pada tanggal terpilih.";
+    return "Ringkasan omzet, profit & QTY Ban semua toko pada tanggal terpilih.";
   }
 
-  return "Ringkasan omzet, profit & transaksi semua toko pada bulan terpilih.";
+  return "Ringkasan omzet, profit & QTY Ban semua toko pada bulan terpilih.";
 });
 
 const activeSummaryEmptyLabel = computed(() => {
@@ -696,7 +696,7 @@ async function logout() {
           <div>
             <h2 class="cardTitle">Perbandingan Toko</h2>
             <p class="cardSub">
-              Klik untuk lihat ringkasan omzet, profit & transaksi semua toko.
+              Klik untuk lihat ringkasan omzet, profit & QTY Ban semua toko.
             </p>
           </div>
           <span class="summaryToggleLabel">

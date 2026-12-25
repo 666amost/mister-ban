@@ -1,11 +1,11 @@
 <script setup lang="ts">
 const props = defineProps<{
-  months: { month: number; transactions: number; omzet: number }[];
+  months: { month: number; qty_ban: number; omzet: number }[];
   year: number;
   currentMonth: string;
 }>();
 
-const metric = ref<"transactions" | "omzet">("transactions");
+const metric = ref<"qty_ban" | "omzet">("qty_ban");
 const labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const rows = computed(() => labels.map((label, index) => {
   const month = index + 1;
@@ -24,19 +24,19 @@ const number = new Intl.NumberFormat("id-ID");
 
 <template>
   <div class="metrics">
-    <button class="mb-btn" type="button" :aria-pressed="metric === 'transactions'" @click="metric = 'transactions'">Transaksi</button>
+    <button class="mb-btn" type="button" :aria-pressed="metric === 'qty_ban'" @click="metric = 'qty_ban'">QTY Ban</button>
     <button class="mb-btn" type="button" :aria-pressed="metric === 'omzet'" @click="metric = 'omzet'">Omzet</button>
   </div>
-  <p v-if="!months.length" role="status">Belum ada transaksi pada tahun {{ year }}.</p>
+  <p v-if="!months.length" role="status">Belum ada penjualan pada tahun {{ year }}.</p>
   <template v-else>
-    <ol class="months" :aria-label="metric === 'transactions' ? 'Jumlah transaksi per bulan' : 'Omzet per bulan'">
+    <ol class="months" :aria-label="metric === 'qty_ban' ? 'Jumlah ban terjual per bulan' : 'Omzet per bulan'">
       <li v-for="row in rows" :key="row.label" :class="{ current: row.current, future: row.future }">
         <span>{{ row.label }}{{ row.current ? '*' : '' }}</span>
         <div class="track" aria-hidden="true">
           <div class="bar" :style="{ width: (row.value / maximum) * 100 + '%' }" />
         </div>
         <strong v-if="row.future" aria-label="Bulan mendatang">—</strong>
-        <strong v-else>{{ metric === 'omzet' ? 'Rp ' : '' }}{{ number.format(row.value) }}</strong>
+        <strong v-else>{{ metric === 'omzet' ? 'Rp ' : '' }}{{ number.format(row.value) }}{{ metric === 'qty_ban' ? ' unit' : '' }}</strong>
       </li>
     </ol>
     <small v-if="rows.some(row => row.current)">* Bulan berjalan, data masih bertambah.</small>

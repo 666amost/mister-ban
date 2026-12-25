@@ -90,13 +90,20 @@ function resolveStoresSummaryRange(params: StoresSummaryParams): {
 }
 
 export async function getYearlyStoreSummary(storeId: string, year: number) {
-  const result = await getPool().query<{ month: number; transactions: number; omzet: number }>(
-    `SELECT EXTRACT(MONTH FROM sale_date)::int AS month,
-            COUNT(*)::int AS transactions,
-            SUM(total)::float8 AS omzet
-     FROM sales
-     WHERE store_id = $1
-       AND sale_date >= $2::date AND sale_date < $3::date
+  const result = await getPool().query<{ month: number; qty_ban: number; omzet: number }>(
+    `SELECT EXTRACT(MONTH FROM s.sale_date)::int AS month,
+            COALESCE(SUM(ban.qty), 0)::int AS qty_ban,
+            SUM(s.total)::float8 AS omzet
+     FROM sales s
+     CROSS JOIN LATERAL (
+       SELECT SUM(si.qty) AS qty
+       FROM sales_items si
+       JOIN products p ON p.id = si.product_id
+       JOIN brands b ON b.id = p.brand_id
+       WHERE si.sale_id = s.id AND (${reportProductCategorySql}) = 'BAN'
+     ) ban
+     WHERE s.store_id = $1
+       AND s.sale_date >= $2::date AND s.sale_date < $3::date
      GROUP BY 1 ORDER BY 1`,
     [storeId, `${year}-01-01`, `${year + 1}-01-01`],
   );
